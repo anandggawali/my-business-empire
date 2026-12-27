@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MY BUSINESS EMPIRE — 3D Business & Financial Literacy Game</title>
+  <link rel="stylesheet" href="./css/game.css" />
+</head>
+<body>
+  <!-- Live 3D Virtual City Canvas -->
+  <div id="scene-container"></div>
+
+  <!-- Splash Screen -->
+  <div id="splash-screen" class="overlay-screen">
+    <div class="splash-card glass-card">
+      <div class="brand-badge">3D EDUCATIONAL TYCOON</div>
+      <h1 class="splash-title">MY BUSINESS<br/><span>EMPIRE</span></h1>
+      <p class="splash-tagline">Start Small. Think Smart. Build Big.</p>
+      <p class="splash-philosophy">"Don't just play to become rich. Play to learn how to build something valuable."</p>
+      <div class="splash-lang-row" id="splash-lang-row">
+        <button class="lang-pill active" data-lang="en">English</button>
+        <button class="lang-pill" data-lang="hi">हिन्दी</button>
+        <button class="lang-pill" data-lang="mr">मराठी</button>
+      </div>
+      <div class="splash-actions">
+        <button id="btn-continue-game" class="btn btn-secondary btn-lg hidden">Continue Game</button>
+        <button id="btn-new-game" class="btn btn-primary btn-lg">Start New Empire</button>
+      </div>
+      <div id="splash-ai-status" class="ai-badge-pill">Checking server...</div>
+    </div>
+  </div>
+
+  <!-- Onboarding Wizard -->
+  <div id="onboarding-screen" class="overlay-screen hidden">
+    <div class="modal-card wizard-card">
+      <div class="wizard-steps" id="wizard-dots"></div>
+      <div id="wizard-body"></div>
+      <div class="wizard-footer">
+        <button id="wiz-back" class="btn btn-ghost">Back</button>
+        <button id="wiz-next" class="btn btn-primary">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main In-Game HUD -->
+  <div id="game-hud" class="hidden">
+    <header class="hud-top">
+      <div class="hud-stats">
+        <div class="stat-pill cash"><span class="stat-lbl" data-i18n="cash">Cash</span><strong id="hud-cash">₹5,000</strong></div>
+        <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">Net Worth</span><strong id="hud-nw">₹5,000</strong></div>
+        <div class="stat-pill rep"><span class="stat-lbl" data-i18n="reputation">Rep</span><strong id="hud-rep">★ 65</strong></div>
+        <div class="stat-pill lvl"><span id="hud-level">L1</span> • <span id="hud-day">Day 1</span></div>
+      </div>
+      <div class="hud-right">
+        <span id="hud-ai-badge" class="ai-badge-pill mock">Dev Dialogue Mode</span>
+        <button id="btn-time-toggle" class="icon-btn" title="Day / Sunset / Night">☀️</button>
+        <button id="btn-weather-toggle" class="icon-btn" title="Toggle Rain">🌦️</button>
+        <select id="hud-lang-select" class="hud-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="hi">हिं</option>
+          <option value="mr">मर</option>
+        </select>
+        <button id="btn-save-top" class="icon-btn" title="Save">💾</button>
+      </div>
+    </header>
+
+    <div class="shop-banner" id="hud-shop-banner">
+      <span id="hud-shop-name">Wonder Toy Shop</span>
+      <span id="hud-stock-badge" class="mini-pill">Stock: 0</span>
+    </div>
+
+    <div class="hint-chip" id="hud-controls-hint" data-i18n="controls_hint">WASD / Arrows / Joystick to walk • Click buildings to interact</div>
+
+    <!-- Floating Customer Arrival Alert -->
+    <button id="customer-callout" class="customer-callout hidden">
+      <span class="pulse-dot"></span>
+      <span id="customer-callout-text">Customer Waiting!</span>
+    </button>
+
+    <!-- Touch Virtual Joystick (Mobile / Android Friendly) -->
+    <div id="joystick-zone" class="joystick-zone" aria-label="Movement Joystick">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+
+    <!-- Bottom Navigation Dock -->
+    <nav class="hud-dock">
+      <button class="dock-btn accent" data-panel="customer"><span class="dock-ico">🗣️</span><span data-i18n="serve_customer">Customer</span></button>
+      <button class="dock-btn" data-panel="suppliers"><span class="dock-ico">🚚</span><span data-i18n="suppliers">Suppliers</span></button>
+      <button class="dock-btn" data-panel="shop"><span class="dock-ico">🧸</span><span data-i18n="shop_prices">Shop</span></button>
+      <button class="dock-btn" data-panel="finances"><span class="dock-ico">📊</span><span data-i18n="finances">Finances</span></button>
+      <button class="dock-btn" data-panel="missions"><span class="dock-ico">🎯</span><span data-i18n="missions">Missions</span></button>
+      <button class="dock-btn" data-panel="more"><span class="dock-ico">✨</span><span data-i18n="more">More</span></button>
+    </nav>
+  </div>
+
+  <!-- Active Feature Modal -->
+  <div id="panel-overlay" class="overlay-screen hidden">
+    <div class="modal-card panel-card">
+      <div class="panel-header">
+        <div>
+          <h2 id="panel-title">Panel</h2>
+          <p id="panel-subtitle" class="panel-sub"></p>
+        </div>
+        <button id="panel-close" class="close-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="panel-body" class="panel-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Load scripts with relative paths (works on both FastAPI and GitHub Pages!) -->
+  <script src="./js/config.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/voice.js"></script>
+  <script src="./js/local-backend.js"></script>
+  <script type="module" src="./js/scene3d.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

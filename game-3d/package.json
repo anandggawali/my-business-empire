@@ -1,0 +1,9 @@
+{
+  "name": "my-business-empire-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playable 3D WebGL MVP for MY BUSINESS EMPIRE",
+  "dependencies": {
+    "three": "^0.175.0"
+  }
+}
