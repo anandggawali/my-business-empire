@@ -25,12 +25,20 @@
     { targetSales: 2500, prizeCash: 2000, giftId: "rew_shop_sign", giftLabel: "✨ LED Glow Sign + ₹2,000" },
     { targetSales: 3200, prizeCash: 2500, giftId: "rew_bicycle", giftLabel: "🚲 Delivery Bike + ₹2,500" },
   ];
+  const FLEET_VEHICLES = [
+    { id: "luxury_suv", name: "Royal Blue SUV", tag: "SUV • Gold Trim", img: "./assets/vehicles/veh_luxury_suv.png", horn: "Confident Twin Horn" },
+    { id: "gold_sports", name: "Champagne Gold GT", tag: "Sports Coupe", img: "./assets/vehicles/veh_gold_sports.png", horn: "Sport Beep-Beep" },
+    { id: "royal_sedan", name: "Imperial Navy Sedan", tag: "Luxury Saloon", img: "./assets/vehicles/veh_royal_sedan.png", horn: "Royal Dual-Chord" },
+    { id: "premium_express", name: "Premium Express Van", tag: "Retro Supply Van", img: "./assets/vehicles/veh_premium_express.png", horn: "Vintage Van Horn" },
+    { id: "solar_ev_van", name: "Solar EV Cargo Van", tag: "Electric • Solar Roof", img: "./assets/vehicles/veh_solar_ev_van.png", horn: "Futuristic EV Chime" },
+    { id: "royal_auto", name: "Royal Gold Auto", tag: "Black & Gold 3-Wheeler", img: "./assets/vehicles/veh_royal_auto.png", horn: "Classic Pom-Pom" },
+  ];
 
   function defaultMeta() {
     return {
       trophies: 0, dailySales: 0, dailyClaimed: false, highestStage: 1, giftedRewards: [],
       avatarId: "young_ceo", activeMarketId: "crawford_market",
-      ownedMarkets: ["crawford_market"],
+      ownedMarkets: ["crawford_market"], activeVehicleId: "gold_sports",
     };
   }
   function loadMeta() {
@@ -181,6 +189,9 @@
       sc.updateShopSign(business.name, `${mkt.shortName} • ${mkt.city}`);
       sc.setOwnedRewards(owned);
       sc.setStage(stage);
+      if (sc.setPlayerVehicle && state.meta.activeVehicleId && sc.activeVehicleType !== state.meta.activeVehicleId) {
+        sc.setPlayerVehicle(state.meta.activeVehicleId);
+      }
       sc.setKingTrophyVisible((state.meta.trophies || 0) > 0);
       sc.setQuality(settings.graphics_quality || "medium");
     }
@@ -256,8 +267,8 @@
       });
     });
 
-    $("btn-new-game").addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); startOnboarding(); });
-    $("btn-continue-game").addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); enterGame(); });
+    $("btn-new-game").addEventListener("click", () => { AUDIO.unlock(); VOICE.unlock(); AUDIO.playPop(); startOnboarding(); });
+    $("btn-continue-game").addEventListener("click", () => { AUDIO.unlock(); VOICE.unlock(); AUDIO.playPop(); enterGame(); });
     $("celeb-ok").addEventListener("click", () => { $("celebration-overlay").classList.add("hidden"); AUDIO.playPop(); });
     $("panel-close").addEventListener("click", () => { AUDIO.playPop(); closePanel(); });
     $("btn-landscape").addEventListener("click", toggleLandscape);
@@ -315,11 +326,22 @@
     // Talking HUD controls
     $("talk-close").addEventListener("click", exitTalkMode);
     $("talk-type-toggle").addEventListener("click", () => $("talk-type-row").classList.toggle("hidden"));
+    const replayBtn = $("talk-replay-btn");
+    if (replayBtn) {
+      replayBtn.addEventListener("click", () => {
+        VOICE.unlock();
+        if (state.activeCustomer && state.lastCaption) {
+          speakWithPortrait(state.lastCaption, state.activeCustomer.avatar.pitch, state.activeCustomer.avatar.rate);
+        }
+      });
+    }
     $("talk-mic-btn").addEventListener("click", () => {
+      VOICE.unlock();
       const btn = $("talk-mic-btn");
       VOICE.startListening({
         locale: I18N.getLocale(),
         onState: (on) => { btn.classList.toggle("listening", on); btn.textContent = on ? "🔴 Listening..." : "🎤 Speak"; },
+        onInterim: (txt) => { $("talk-caption").textContent = `🎤 "${txt}..."`; },
         onResult: (txt) => { $("talk-msg-input").value = txt; sendTalkTurn(txt, null); },
         onError: () => toast("Mic unavailable — tap a spoken chip or ⌨️!", "warn"),
       });
@@ -857,9 +879,42 @@
 
   function openRewardsPanel() {
     const owned = new Set(getAllOwnedRewards());
-    openPanel("🏎️ Gifts, Cars & Upgrades", "Unlock upgrades and driveable vehicles!", `<div class="grid-2">${state.catalog.rewards.map((r) => `
+    const activeV = state.meta.activeVehicleId || "gold_sports";
+    const fleetHtml = FLEET_VEHICLES.map((v) => `
+      <div class="sub-card" style="text-align:center;border:2px solid ${activeV === v.id ? "#d99b26" : "var(--border)"};background:${activeV === v.id ? "#fffbeb" : "#fff"};">
+        <img src="${v.img}" alt="${v.name}" style="width:100%;height:78px;object-fit:contain;" />
+        <h4 style="margin:4px 0 2px;font-size:13px;">${v.name}</h4>
+        <div class="muted" style="font-size:11px;margin-bottom:6px;">${v.tag} • 🔊 ${v.horn}</div>
+        <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" data-vh="${v.id}">📯 Horn</button>
+          <button class="btn btn-primary btn-sm" data-vd="${v.id}">${activeV === v.id ? "🚗 Drive" : "Select & Drive"}</button>
+        </div>
+      </div>`).join("");
+    openPanel("🚘 Royal Fleet, Cars & Gifts", "Pick any vehicle to drive & honk live in the 3D city!", `
+      <div class="grid-3" style="margin-bottom:12px;">${fleetHtml}</div>
+      <h4 style="margin:8px 0 6px;">🎁 Shop Upgrades &amp; Rewards</h4>
+      <div class="grid-2">${state.catalog.rewards.map((r) => `
       <div class="sub-card"><h4>${r.icon} ${r.name}</h4><div class="muted">${fmt(r.cost)}</div>
       ${owned.has(r.id) ? `<span class="positive">✓ Owned</span>` : `<button class="btn btn-primary btn-sm" data-br="${r.id}">Buy</button>`}</div>`).join("")}</div>`);
+    document.querySelectorAll("[data-vh]").forEach((b) => b.addEventListener("click", () => { AUDIO.unlock(); AUDIO.playHorn(b.dataset.vh); }));
+    document.querySelectorAll("[data-vd]").forEach((b) => b.addEventListener("click", () => {
+      const vid = b.dataset.vd;
+      const v = FLEET_VEHICLES.find((x) => x.id === vid);
+      state.meta.activeVehicleId = vid;
+      saveMeta();
+      const sc = getScene();
+      if (sc) {
+        sc.ownsCar = true;
+        sc.setPlayerVehicle(vid);
+        state.driving = sc.setDriving(true);
+        $("btn-drive-toggle").classList.remove("hidden");
+        $("btn-drive-toggle").textContent = "🚶 Walk";
+      }
+      AUDIO.unlock();
+      AUDIO.playHorn(vid);
+      closePanel();
+      toast(`Driving ${v?.name || vid}! Use WASD / Joystick, H to honk!`, "good");
+    }));
     document.querySelectorAll("[data-br]").forEach((b) => b.addEventListener("click", async () => {
       try { await api("/rewards/buy", { method: "POST", body: JSON.stringify({ player_id: state.playerId, business_id: state.game.business.id, reward_id: b.dataset.br }) }); AUDIO.playLevelUp(); toast("Unlocked!", "good"); await refreshState(); openRewardsPanel(); }
       catch (err) { toast(err.message, "bad"); }

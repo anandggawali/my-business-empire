@@ -320,3 +320,94 @@ export function createSkyDomeTexture(mode = 0) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createPremiumExpressTexture() {
+  const [c, g] = makeCanvas(512, 220);
+  g.fillStyle = "#1d416b";
+  g.fillRect(0, 0, 512, 220);
+  // Gold belt stripe
+  g.fillStyle = "#e8be66";
+  g.fillRect(0, 108, 512, 12);
+  g.fillRect(0, 198, 512, 16);
+  // Sparkles
+  g.fillStyle = "#f9d678";
+  [[95, 155, 16], [135, 140, 10], [160, 168, 12], [200, 152, 8], [60, 168, 9]].forEach(([sx, sy, sr]) => {
+    g.beginPath();
+    g.moveTo(sx, sy - sr);
+    g.quadraticCurveTo(sx + sr * 0.18, sy - sr * 0.18, sx + sr, sy);
+    g.quadraticCurveTo(sx + sr * 0.18, sy + sr * 0.18, sx, sy + sr);
+    g.quadraticCurveTo(sx - sr * 0.18, sy + sr * 0.18, sx - sr, sy);
+    g.quadraticCurveTo(sx - sr * 0.18, sy - sr * 0.18, sx, sy - sr);
+    g.fill();
+  });
+  // Crisp gold branding
+  g.fillStyle = "#f8d47c";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "900 44px system-ui, Segoe UI, sans-serif";
+  g.fillText("PREMIUM", 315, 58);
+  g.font = "800 30px system-ui, Segoe UI, sans-serif";
+  g.fillText("— EXPRESS —", 315, 92);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function createSolarRoofTexture() {
+  const [c, g] = makeCanvas(256, 256);
+  g.fillStyle = "#16243b";
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    for (let x = 0; x < 256; x += 64) {
+      const grad = g.createLinearGradient(x, y, x + 60, y + 28);
+      grad.addColorStop(0, "#1e3a5f");
+      grad.addColorStop(0.5, "#3b6594");
+      grad.addColorStop(1, "#1e3a5f");
+      g.fillStyle = grad;
+      g.fillRect(x + 3, y + 3, 58, 26);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createSolarVanSideTexture() {
+  const [c, g] = makeCanvas(512, 220);
+  g.fillStyle = "#3f918d";
+  g.fillRect(0, 0, 512, 220);
+  // Gold speed stripe
+  g.fillStyle = "#ebd08b";
+  g.fillRect(0, 118, 512, 9);
+  g.fillRect(0, 198, 512, 14);
+  // Glowing golden parcel delivery emblem
+  g.strokeStyle = "#fde68a"; g.lineWidth = 7;
+  g.beginPath(); g.arc(340, 72, 42, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#fef08a";
+  g.fillRect(320, 54, 40, 36);
+  g.strokeStyle = "#2b6f6c"; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(320, 72); g.lineTo(360, 72); g.moveTo(340, 54); g.lineTo(340, 90); g.stroke();
+  // Speed lines
+  g.fillStyle = "#fde68a";
+  g.fillRect(262, 58, 30, 6);
+  g.fillRect(252, 72, 38, 6);
+  g.fillRect(266, 86, 26, 6);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function createRoyalGrilleTexture() {
+  const [c, g] = makeCanvas(128, 128);
+  g.fillStyle = "#0f172a";
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "#e8be66"; g.lineWidth = 10;
+  g.strokeRect(5, 5, 118, 118);
+  g.fillStyle = "#e8be66";
+  for (let x = 16; x < 112; x += 12) g.fillRect(x, 12, 6, 104);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

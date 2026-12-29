@@ -8,10 +8,35 @@ window.MBE_VOICE = (() => {
   let enabled = true;
   let lipTimer = null;
   let syllableTimer = null;
+  let cachedVoices = [];
+  let unlocked = false;
+
+  function loadVoices() {
+    if (!window.speechSynthesis) return [];
+    const list = window.speechSynthesis.getVoices() || [];
+    if (list.length > 0) cachedVoices = list;
+    return cachedVoices;
+  }
+  if (window.speechSynthesis) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function unlock() {
+    if (unlocked || !window.speechSynthesis) return;
+    unlocked = true;
+    try {
+      window.speechSynthesis.resume();
+      loadVoices();
+    } catch (_) {}
+  }
 
   function isSupportedSTT() { return Boolean(SR); }
   function isSupportedTTS() { return Boolean(window.speechSynthesis); }
   function setEnabled(val) { enabled = Boolean(val); if (!enabled) stopAll(); }
+  function getStatus() {
+    return { enabled, stt: isSupportedSTT(), tts: isSupportedTTS(), voicesCount: loadVoices().length };
+  }
 
   function _clearTimers() {
     clearTimeout(lipTimer);
@@ -68,16 +93,20 @@ window.MBE_VOICE = (() => {
     }
 
     try {
+      window.speechSynthesis.resume();
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = locale;
       utter.pitch = Math.max(0.7, Math.min(1.4, pitch));
       utter.rate = Math.max(0.75, Math.min(1.25, rate));
-      const voices = window.speechSynthesis.getVoices();
-      const langPrefix = locale.split("-")[0];
+      const voices = loadVoices();
+      const langPrefix = locale.split("-")[0].toLowerCase();
       const match =
         voices.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix) && /india|hindi|marathi|google|natural|heera|ravi/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+        voices.find((v) => /en-in/i.test(v.lang)) ||
+        voices[0];
       if (match) utter.voice = match;
 
       // REAL word-boundary lip-sync!
@@ -85,7 +114,6 @@ window.MBE_VOICE = (() => {
         if (ev.name === "word" || ev.charLength > 0) {
           sawBoundary = true;
           const word = text.slice(ev.charIndex, ev.charIndex + (ev.charLength || 3)).toLowerCase();
-          // Simple vowel/viseme mapping -> frame index hint
           let viseme = 1; // open talk
           if (/[ou०ोौ]/.test(word)) viseme = 3; // round O
           else if (/[eiीेै]/.test(word)) viseme = 2; // wide smile/present
@@ -97,26 +125,44 @@ window.MBE_VOICE = (() => {
       utter.onend = finish;
       utter.onerror = finish;
       startFallbackPulse();
-      lipTimer = setTimeout(finish, estMs + 1500);
-      window.speechSynthesis.speak(utter);
+      lipTimer = setTimeout(finish, estMs + 1800);
+      // Small tick prevents Chrome from dropping the utterance right after .cancel()
+      setTimeout(() => {
+        try {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utter);
+        } catch (_) { finish(); }
+      }, 40);
     } catch (_) {
       startFallbackPulse();
       lipTimer = setTimeout(finish, estMs);
     }
   }
 
-  function startListening({ locale = "en-IN", onResult, onState, onError }) {
+  function startListening({ locale = "en-IN", onInterim, onResult, onState, onError }) {
+    unlock();
     if (!enabled) { if (onError) onError("voice_disabled"); return; }
     if (!isSupportedSTT()) { if (onError) onError("unsupported"); return; }
     if (listening) { try { recognition.stop(); } catch (_) {} return; }
     try {
       recognition = new SR();
       recognition.lang = locale;
-      recognition.interimResults = false;
+      recognition.interimResults = true;
+      recognition.continuous = false;
       recognition.maxAlternatives = 1;
       listening = true;
       if (onState) onState(true);
-      recognition.onresult = (event) => { if (onResult) onResult(event.results[0][0].transcript); };
+      recognition.onresult = (event) => {
+        let interim = "";
+        let finalTxt = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTxt += piece;
+          else interim += piece;
+        }
+        if (interim && onInterim) onInterim(interim);
+        if (finalTxt.trim() && onResult) onResult(finalTxt.trim());
+      };
       recognition.onerror = (ev) => { listening = false; if (onState) onState(false); if (onError) onError(ev.error || "mic_error"); };
       recognition.onend = () => { listening = false; if (onState) onState(false); };
       recognition.start();
@@ -127,5 +173,5 @@ window.MBE_VOICE = (() => {
     }
   }
 
-  return { isSupportedSTT, isSupportedTTS, setEnabled, stopAll, speak, startListening };
+  return { unlock, isSupportedSTT, isSupportedTTS, getStatus, setEnabled, stopAll, speak, startListening };
 })();

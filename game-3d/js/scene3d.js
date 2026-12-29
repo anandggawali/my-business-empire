@@ -6,8 +6,9 @@ import * as THREE from "./vendor/three.module.js";
 import {
   createAsphaltTexture, createAwningTexture, createBrickTexture, createClockTexture,
   createGlassTowerTexture, createGrassTexture, createNameplateTexture,
-  createPlazaMedallionTexture, createSandstoneTexture, createSidewalkTexture,
-  createSignTexture, createSkyDomeTexture,
+  createPlazaMedallionTexture, createPremiumExpressTexture, createRoyalGrilleTexture,
+  createSandstoneTexture, createSidewalkTexture, createSignTexture,
+  createSkyDomeTexture, createSolarRoofTexture, createSolarVanSideTexture,
 } from "./textures.js";
 import { animateRealisticCharacter, createRealisticCharacter, pulseCharacterMouth, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
 
@@ -284,22 +285,22 @@ class BusinessCity3D {
     // Background park trees
     [[-26, 4], [-26, 15], [26, 4], [26, 14], [-5, 22], [5, 22], [-34, 15], [34, -14], [-14, -14], [14, -14]].forEach(([x, z], i) => this._buildTree(x, z, 0.9 + (i % 3) * 0.22));
 
-    // Real-time diverse Indian city traffic across horizontal boulevard & vertical cross avenues
+    // Real-time fleet showcasing ALL 6 exact Royal Navy, Gold & Cream vehicles!
     this.vehicleHeadBeams = [];
     this.vehicleHeadMats = [];
     // Horizontal boulevard — eastbound (z=7.6)
-    this.cars.push(this._buildVehicle("sports", 0xef4444, -36, 7.6, "x", 1, 7.2));
-    this.cars.push(this._buildVehicle("taxi", 0x111827, -14, 7.6, "x", 1, 5.4));
-    this.cars.push(this._buildVehicle("van", 0xf8fafc, 10, 7.6, "x", 1, 4.7));
+    this.cars.push(this._buildVehicle("gold_sports", 0xd9be7a, -36, 7.6, "x", 1, 7.4));
+    this.cars.push(this._buildVehicle("royal_sedan", 0x18294c, -14, 7.6, "x", 1, 5.6));
+    this.cars.push(this._buildVehicle("premium_express", 0x1d416b, 10, 7.6, "x", 1, 4.9));
     // Horizontal boulevard — westbound (z=10.8)
-    this.cars.push(this._buildVehicle("auto", 0x16a34a, 34, 10.8, "x", -1, 4.5));
-    this.cars.push(this._buildVehicle("suv", 0x2563eb, 6, 10.8, "x", -1, 6.0));
-    this.cars.push(this._buildVehicle("sports", 0xe2e8f0, -24, 10.8, "x", -1, 7.6));
+    this.cars.push(this._buildVehicle("royal_auto", 0x181a1f, 34, 10.8, "x", -1, 4.6));
+    this.cars.push(this._buildVehicle("luxury_suv", 0x25508a, 6, 10.8, "x", -1, 6.2));
+    this.cars.push(this._buildVehicle("solar_ev_van", 0x3f918d, -24, 10.8, "x", -1, 5.4));
     // West vertical avenue (x=-21)
-    this.cars.push(this._buildVehicle("suv", 0xf97316, -19.2, 24, "z", -1, 5.5));
+    this.cars.push(this._buildVehicle("luxury_suv", 0x25508a, -19.2, 24, "z", -1, 5.5));
     // East vertical avenue (x=22)
-    this.cars.push(this._buildVehicle("auto", 0x15803d, 20.2, -22, "z", 1, 4.8));
-    this.cars.push(this._buildVehicle("van", 0xe0f2fe, 23.8, 28, "z", -1, 5.1));
+    this.cars.push(this._buildVehicle("royal_auto", 0x181a1f, 20.2, -22, "z", 1, 4.8));
+    this.cars.push(this._buildVehicle("solar_ev_van", 0x3f918d, 23.8, 28, "z", -1, 5.2));
   }
 
   _buildHeroShop() {
@@ -688,7 +689,7 @@ class BusinessCity3D {
     sign.position.set(0, 4.85, 3.0); g.add(sign);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.28, 24), this._mat(0x334155, 0.25, 0.7));
     pad.position.set(0, 0.14, 0.5); g.add(pad);
-    this.showroomCar = this._buildGlossyCar(0xf43f5e, 0, 0.28, 1, 0, g);
+    this.showroomCar = this._buildVehicle("gold_sports", 0xd9be7a, 0, 0.28, "x", 1, 0, g);
     return g;
   }
 
@@ -722,18 +723,20 @@ class BusinessCity3D {
   }
 
   _buildGlossyCar(color, x, z, dir, speed, parent = this.scene) {
-    return this._buildVehicle("sports", color, x, z, "x", dir, speed, parent);
+    return this._buildVehicle("gold_sports", color, x, z, "x", dir, speed, parent);
   }
 
   _buildVehicle(type, color, x, z, axis = "x", dir = 1, speed = 5.5, parent = this.scene) {
     const g = new THREE.Group();
     const chassis = new THREE.Group();
     g.add(chassis);
-    const paint = this._mat(color, 0.16, 0.72);
-    const glassMat = this._mat(0x0f172a, 0.08, 0.88, null, 0x38bdf8, 0.08);
+    const goldMat = this._mat(0xe8be66, 0.18, 0.88);
+    const creamMat = this._mat(0xf5ead2, 0.34, 0.15);
+    const navyMat = this._mat(0x18294c, 0.18, 0.72);
+    const glassMat = this._mat(0x0f172a, 0.08, 0.88, null, 0x38bdf8, 0.10);
     const chromeMat = this._mat(0xe2e8f0, 0.18, 0.92);
     const tireMat = this._mat(0x111827, 0.88, 0.05);
-    const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.9);
+    const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.95);
     const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.55);
     if (!this.vehicleHeadBeams) this.vehicleHeadBeams = [];
     if (!this.vehicleHeadMats) this.vehicleHeadMats = [];
@@ -741,22 +744,20 @@ class BusinessCity3D {
 
     const wheels = [];
     const frontWheels = [];
-    const addWheel = (wx, wz, r = 0.32, w = 0.24, isFront = false) => {
+    const addWheel = (wx, wz, r = 0.33, w = 0.25, isFront = false, rimHex = 0xe8be66) => {
       const wg = new THREE.Group();
       wg.position.set(wx, r, wz);
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), tireMat);
       wheel.rotation.x = Math.PI / 2;
       wheel.castShadow = true;
       wg.add(wheel);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 10), chromeMat);
+      const rimMat = rimHex === 0xe8be66 ? goldMat : chromeMat;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 12), rimMat);
       rim.rotation.x = Math.PI / 2;
       wg.add(rim);
-      // Alloy spokes so wheel spin reads clearly in real time!
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.0, r * 0.16, w + 0.03), tireMat);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.08, r * 0.16, w + 0.03), tireMat);
       wg.add(spoke);
-      const spoke2 = spoke.clone();
-      spoke2.rotation.z = Math.PI / 2;
-      wg.add(spoke2);
+      const spoke2 = spoke.clone(); spoke2.rotation.z = Math.PI / 2; wg.add(spoke2);
       g.add(wg);
       wheels.push(wg);
       if (isFront) frontWheels.push(wg);
@@ -768,131 +769,192 @@ class BusinessCity3D {
         hl.rotation.z = Math.PI / 2; hl.position.set(fx, ly, 0); chassis.add(hl);
       } else {
         for (const sz of [-lzOff, lzOff]) {
-          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.34), headMat);
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.36), headMat);
           hl.position.set(fx, ly, sz); chassis.add(hl);
         }
       }
       for (const sz of [-lzOff * 0.95, lzOff * 0.95]) {
-        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.34), brakeMat);
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.36), brakeMat);
         bl.position.set(bx, ly, sz); chassis.add(bl);
       }
-      // Subtle warm headlight light-cone projected onto the road ahead (turned on at sunset/night)
       const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(singleFront ? 0.95 : 1.45, 4.4, 16, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.19, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.ConeGeometry(singleFront ? 0.95 : 1.48, 4.5, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false })
       );
       cone.rotation.z = Math.PI / 2;
       cone.scale.set(0.32, 1, 1);
-      cone.position.set(fx + 2.25, 0.34, 0);
+      cone.position.set(fx + 2.28, 0.34, 0);
       cone.visible = this.timeMode > 0;
       g.add(cone);
       this.vehicleHeadBeams.push(cone);
     };
 
-    let halfLen = 1.65;
-    if (type === "auto") {
-      // Classic Indian green & yellow 3-wheel Auto-Rickshaw!
-      halfLen = 1.2;
-      const green = this._mat(0x16a34a, 0.32, 0.25);
-      const yellow = this._mat(0xfacc15, 0.38, 0.18);
-      this._box(2.15, 0.62, 1.32, 0x16a34a, 0, 0.56, 0, chassis);
-      // Curved front nose
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 1.1), green);
-      nose.position.set(1.02, 0.54, 0); chassis.add(nose);
-      // Yellow open canopy roof
-      this._box(1.9, 0.18, 1.28, 0xfacc15, -0.1, 1.62, 0, chassis);
-      const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.88, 12, 1, false, 0, Math.PI), yellow);
-      roofCap.rotation.z = Math.PI / 2; roofCap.rotation.x = Math.PI; roofCap.scale.set(0.28, 1, 1);
-      roofCap.position.set(-0.1, 1.7, 0); chassis.add(roofCap);
-      // Windshield + pillars
-      this._box(0.08, 0.62, 1.12, 0x0f172a, 0.85, 1.22, 0, chassis, { rough: 0.1, metal: 0.7 });
-      this._box(0.08, 0.78, 0.08, 0x1e293b, 0.82, 1.22, -0.58, chassis);
-      this._box(0.08, 0.78, 0.08, 0x1e293b, 0.82, 1.22, 0.58, chassis);
-      this._box(0.08, 0.78, 0.08, 0x1e293b, -0.95, 1.22, -0.58, chassis);
-      this._box(0.08, 0.78, 0.08, 0x1e293b, -0.95, 1.22, 0.58, chassis);
-      // Rear yellow hood strip
-      this._box(0.14, 0.68, 1.26, 0xfacc15, -1.04, 1.18, 0, chassis);
-      addWheel(0.88, 0, 0.25, 0.2, true);
-      addWheel(-0.74, -0.68, 0.27, 0.22, false);
-      addWheel(-0.74, 0.68, 0.27, 0.22, false);
-      addLights(1.26, -1.12, 0.58, 0.42, true);
-    } else if (type === "taxi") {
-      // Iconic Mumbai Kaali-Peeli Black & Yellow Taxi!
-      halfLen = 1.65;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.64, 1.58), this._mat(0x111827, 0.22, 0.65));
-      body.position.y = 0.58; body.castShadow = true; chassis.add(body);
-      // Yellow upper cabin + roof
-      this._box(1.88, 0.56, 1.40, 0xfacc15, -0.1, 1.16, 0, chassis);
-      // Tinted windows
-      this._box(1.66, 0.38, 1.44, 0x0f172a, -0.1, 1.12, 0, chassis, { rough: 0.08, metal: 0.85 });
-      // Yellow bumper stripes & TAXI roof topper
-      this._box(3.32, 0.14, 1.62, 0xfacc15, 0, 0.36, 0, chassis);
-      this._box(0.45, 0.2, 0.72, 0xfde047, -0.1, 1.54, 0, chassis, { emissive: 0xf59e0b, ei: 0.9, cast: false });
-      // Side mirrors
-      this._box(0.14, 0.12, 0.22, 0xfacc15, 0.58, 0.95, -0.84, chassis);
-      this._box(0.14, 0.12, 0.22, 0xfacc15, 0.58, 0.95, 0.84, chassis);
-      for (const wx of [-1.02, 1.02]) for (const wz of [-0.79, 0.79]) addWheel(wx, wz, 0.31, 0.24, wx > 0);
-      addLights(1.64, -1.64, 0.60, 0.48);
-    } else if (type === "suv") {
-      // Modern tall SUV with roof rails & tinted wrap windows
-      halfLen = 1.9;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.82, 1.78), paint);
+    const addGoldRack = (cx, y, len, wid) => {
+      for (const rz of [-wid / 2, wid / 2]) {
+        this._box(len, 0.055, 0.055, 0xe8be66, cx, y + 0.16, rz, chassis, { metal: 0.8, rough: 0.2 });
+        this._box(0.055, 0.18, 0.055, 0xe8be66, cx - len * 0.4, y + 0.08, rz, chassis, { metal: 0.8, rough: 0.2 });
+        this._box(0.055, 0.18, 0.055, 0xe8be66, cx + len * 0.4, y + 0.08, rz, chassis, { metal: 0.8, rough: 0.2 });
+      }
+      for (let i = -2; i <= 2; i++) {
+        this._box(0.045, 0.045, wid, 0xe8be66, cx + i * (len * 0.2), y + 0.14, 0, chassis, { metal: 0.8, rough: 0.2 });
+      }
+    };
+
+    let halfLen = 1.72;
+    if (type === "royal_auto" || type === "auto") {
+      // 6. Black & Gold Royal Auto-Rickshaw with golden rooftop luggage rack & brown quilted bench!
+      halfLen = 1.25;
+      const black = this._mat(0x181a1f, 0.24, 0.65);
+      const seat = this._mat(0x6b4226, 0.78, 0.05);
+      // Lower black cab shell
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.56, 1.36), black);
+      base.position.set(-0.05, 0.54, 0); base.castShadow = true; chassis.add(base);
+      // Ornate gold beltline trim
+      this._box(2.2, 0.08, 1.4, 0xe8be66, -0.05, 0.72, 0, chassis, { metal: 0.85, rough: 0.2 });
+      this._box(2.2, 0.05, 1.4, 0xe8be66, -0.05, 0.34, 0, chassis, { metal: 0.85, rough: 0.2 });
+      // Yellow/Gold front cowl nose
+      this._box(0.45, 0.58, 1.18, 0xe8be66, 0.92, 0.62, 0, chassis, { metal: 0.65, rough: 0.28 });
+      // Brown quilted passenger & driver seats
+      this._box(0.65, 0.42, 1.14, 0x6b4226, -0.58, 0.88, 0, chassis);
+      this._box(0.18, 0.58, 1.14, 0x6b4226, -0.84, 1.15, 0, chassis);
+      this._box(0.38, 0.28, 0.68, 0x6b4226, 0.34, 0.88, 0, chassis);
+      void seat;
+      // Black canopy roof + golden trim + roof meter topper + golden luggage rack
+      this._box(1.92, 0.16, 1.34, 0x181a1f, -0.1, 1.72, 0, chassis);
+      this._box(1.98, 0.06, 1.38, 0xe8be66, -0.1, 1.64, 0, chassis, { metal: 0.85, rough: 0.2 });
+      this._box(0.24, 0.14, 0.42, 0xfacc15, 0.72, 1.84, 0, chassis, { emissive: 0xf59e0b, ei: 0.9, cast: false });
+      addGoldRack(-0.24, 1.8, 1.12, 0.98);
+      // Windshield + golden pillars
+      this._box(0.08, 0.68, 1.16, 0x0f172a, 0.86, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
+      this._box(0.07, 0.86, 0.07, 0xe8be66, 0.84, 1.26, -0.62, chassis, { metal: 0.85 });
+      this._box(0.07, 0.86, 0.07, 0xe8be66, 0.84, 1.26, 0.62, chassis, { metal: 0.85 });
+      this._box(0.08, 0.86, 0.08, 0x181a1f, -0.96, 1.26, -0.62, chassis);
+      this._box(0.08, 0.86, 0.08, 0x181a1f, -0.96, 1.26, 0.62, chassis);
+      // Rear black back panel with gold trim
+      this._box(0.14, 0.78, 1.32, 0x181a1f, -1.04, 1.24, 0, chassis);
+      addWheel(0.92, 0, 0.25, 0.20, true, 0xe2e8f0);
+      addWheel(-0.76, -0.68, 0.28, 0.22, false, 0xe2e8f0);
+      addWheel(-0.76, 0.68, 0.28, 0.22, false, 0xe2e8f0);
+      addLights(1.22, -1.14, 0.58, 0.44, true);
+    } else if (type === "premium_express") {
+      // 4. Retro Navy, Cream & Gold "PREMIUM EXPRESS" Delivery Van!
+      halfLen = 1.98;
+      const sideMat = this._mat(0xffffff, 0.26, 0.35, createPremiumExpressTexture());
+      const cargoMats = [navyMat, navyMat, creamMat, navyMat, sideMat, sideMat];
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.82, 1.02, 1.76), cargoMats);
+      body.position.set(0, 0.86, 0); body.castShadow = true; chassis.add(body);
+      // Curved cream upper body + roof
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.76, 1.70), creamMat);
+      upper.position.set(-0.04, 1.66, 0); upper.castShadow = true; chassis.add(upper);
+      // Golden front V-nose emblem panel & vintage bumper
+      this._box(0.14, 0.78, 1.26, 0xe8be66, 1.91, 0.92, 0, chassis, { metal: 0.78, rough: 0.22 });
+      this._box(0.24, 0.20, 1.84, 0xe8be66, 1.96, 0.38, 0, chassis, { metal: 0.85, rough: 0.2 });
+      this._box(0.24, 0.20, 1.84, 0xe8be66, -1.96, 0.38, 0, chassis, { metal: 0.85, rough: 0.2 });
+      // Split vintage windshield + cab side windows
+      this._box(0.12, 0.52, 1.48, 0x0f172a, 1.84, 1.66, 0, chassis, { rough: 0.08, metal: 0.85 });
+      this._box(0.14, 0.56, 0.08, 0xf5ead2, 1.86, 1.66, 0, chassis);
+      this._box(0.95, 0.44, 1.74, 0x0f172a, 1.15, 1.64, 0, chassis, { rough: 0.08, metal: 0.85 });
+      // Golden rooftop luggage rack
+      addGoldRack(-0.35, 2.04, 2.15, 1.32);
+      // Vintage gold mirrors
+      this._box(0.14, 0.16, 0.22, 0xe8be66, 1.32, 1.42, -0.94, chassis, { metal: 0.8 });
+      this._box(0.14, 0.16, 0.22, 0xe8be66, 1.32, 1.42, 0.94, chassis, { metal: 0.8 });
+      for (const wx of [-1.22, 1.22]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.34, 0.26, wx > 0, 0xe8be66);
+      addLights(1.98, -1.94, 0.68, 0.56);
+    } else if (type === "solar_ev_van" || type === "van") {
+      // 5. Teal, Cream & Gold Solar Electric Cargo Van!
+      halfLen = 2.02;
+      const sideMat = this._mat(0xffffff, 0.22, 0.38, createSolarVanSideTexture());
+      const roofMat = this._mat(0xffffff, 0.14, 0.72, createSolarRoofTexture());
+      const tealMat = this._mat(0x3f918d, 0.22, 0.45);
+      const bodyMats = [tealMat, tealMat, creamMat, tealMat, sideMat, sideMat];
+      const cargo = new THREE.Mesh(new THREE.BoxGeometry(3.92, 1.28, 1.76), bodyMats);
+      cargo.position.set(-0.02, 1.00, 0); cargo.castShadow = true; chassis.add(cargo);
+      // Cream upper fairing & solar panel array on roof!
+      this._box(3.55, 0.36, 1.66, 0xefe5cc, -0.15, 1.76, 0, chassis);
+      const solar = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.08, 1.32), roofMat);
+      solar.position.set(-0.45, 1.98, 0); chassis.add(solar);
+      // Swept forward electric windshield + side glass
+      const fGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 1.56), glassMat);
+      fGlass.position.set(1.56, 1.48, 0); fGlass.rotation.z = -0.35; chassis.add(fGlass);
+      this._box(0.88, 0.46, 1.79, 0x0f172a, 1.12, 1.40, 0, chassis, { rough: 0.08, metal: 0.85 });
+      // Gold lower aero trim
+      this._box(3.96, 0.09, 1.8, 0xe8be66, -0.02, 0.38, 0, chassis, { metal: 0.75, rough: 0.22 });
+      for (const wx of [-1.25, 1.25]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.35, 0.26, wx > 0, 0xe8be66);
+      addLights(1.98, -2.0, 0.64, 0.56);
+    } else if (type === "royal_sedan" || type === "taxi") {
+      // 3. Midnight Navy & Gold Rolls-Royce-Style Royal Sedan!
+      halfLen = 1.95;
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(3.88, 0.42, 1.68), creamMat);
+      lower.position.y = 0.46; chassis.add(lower);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.46, 1.68), navyMat);
+      body.position.y = 0.80; body.castShadow = true; chassis.add(body);
+      // Tall dignified royal cabin + golden window surround & sunroof
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.58, 1.50), navyMat);
+      cabin.position.set(-0.22, 1.28, 0); cabin.castShadow = true; chassis.add(cabin);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.40, 1.54), glassMat);
+      win.position.set(-0.22, 1.28, 0); chassis.add(win);
+      // Golden window beltline trim + center pillar accent
+      this._box(2.04, 0.05, 1.56, 0xe8be66, -0.22, 1.07, 0, chassis, { metal: 0.88, rough: 0.18 });
+      this._box(2.04, 0.05, 1.56, 0xe8be66, -0.22, 1.49, 0, chassis, { metal: 0.88, rough: 0.18 });
+      this._box(0.08, 0.44, 1.56, 0xe8be66, -0.22, 1.28, 0, chassis, { metal: 0.88, rough: 0.18 });
+      // Iconic tall Golden Pantheon Radiator Grille + Spirit Hood Ornament!
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.82), this._mat(0xffffff, 0.18, 0.85, createRoyalGrilleTexture()));
+      grille.position.set(1.94, 0.68, 0); chassis.add(grille);
+      this._box(0.08, 0.22, 0.08, 0xfbbf24, 1.92, 1.08, 0, chassis, { metal: 0.95, rough: 0.15 });
+      // Gold waist pinstripe along full car
+      this._box(3.88, 0.04, 1.72, 0xe8be66, 0, 0.92, 0, chassis, { metal: 0.88, rough: 0.18 });
+      for (const wx of [-1.26, 1.26]) for (const wz of [-0.84, 0.84]) addWheel(wx, wz, 0.34, 0.26, wx > 0, 0xe8be66);
+      addLights(1.96, -1.96, 0.72, 0.62);
+    } else if (type === "luxury_suv" || type === "suv") {
+      // 1. Royal Blue & Gold Luxury SUV!
+      halfLen = 1.92;
+      const bluePaint = this._mat(0x25508a, 0.16, 0.76);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.80, 1.80), bluePaint);
       body.position.y = 0.72; body.castShadow = true; chassis.add(body);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.72, 1.62), paint);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.70, 1.64), bluePaint);
       cabin.position.set(-0.32, 1.44, 0); cabin.castShadow = true; chassis.add(cabin);
-      // Tinted wrap glass
-      const win = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.48, 1.66), glassMat);
-      win.position.set(-0.3, 1.42, 0); chassis.add(win);
-      // Chrome roof rails & front grille
-      this._box(2.1, 0.06, 0.06, 0xe2e8f0, -0.35, 1.84, -0.62, chassis);
-      this._box(2.1, 0.06, 0.06, 0xe2e8f0, -0.35, 1.84, 0.62, chassis);
-      this._box(0.1, 0.34, 1.08, 0x1e293b, 1.88, 0.7, 0, chassis);
-      // Side mirrors
-      this._box(0.16, 0.14, 0.26, color, 0.72, 1.15, -0.96, chassis);
-      this._box(0.16, 0.14, 0.26, color, 0.72, 1.15, 0.96, chassis);
-      for (const wx of [-1.22, 1.18]) for (const wz of [-0.89, 0.89]) addWheel(wx, wz, 0.39, 0.28, wx > 0);
-      addLights(1.89, -1.89, 0.78, 0.56);
-    } else if (type === "van") {
-      // Wholesale Supply Delivery Van
-      halfLen = 2.1;
-      // Cargo box
-      this._box(2.95, 1.68, 1.78, color, -0.58, 1.24, 0, chassis);
-      // Colorful brand stripe along cargo bay
-      this._box(2.98, 0.28, 1.81, 0xf97316, -0.58, 1.12, 0, chassis, { cast: false });
-      this._box(2.98, 0.12, 1.81, 0x0ea5e9, -0.58, 0.88, 0, chassis, { cast: false });
-      // Forward cab
-      this._box(1.18, 1.28, 1.68, 0xf8fafc, 1.44, 1.02, 0, chassis);
-      this._box(0.12, 0.56, 1.54, 0x0f172a, 1.98, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
-      this._box(0.75, 0.44, 1.72, 0x0f172a, 1.42, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
-      // Amber roof beacons
-      this._box(0.24, 0.12, 0.88, 0xf59e0b, 1.45, 1.72, 0, chassis, { emissive: 0xf59e0b, ei: 1.0, cast: false });
-      for (const wx of [-1.28, 1.25]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.36, 0.26, wx > 0);
-      addLights(2.04, -2.06, 0.64, 0.56);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.46, 1.68), glassMat);
+      win.position.set(-0.30, 1.42, 0); chassis.add(win);
+      // Panoramic dark sunroof + golden roof rails + golden side skirts & grille surround!
+      this._box(1.9, 0.06, 1.2, 0x0f172a, -0.35, 1.80, 0, chassis, { rough: 0.08, metal: 0.9 });
+      this._box(2.15, 0.07, 0.07, 0xe8be66, -0.35, 1.85, -0.66, chassis, { metal: 0.85, rough: 0.18 });
+      this._box(2.15, 0.07, 0.07, 0xe8be66, -0.35, 1.85, 0.66, chassis, { metal: 0.85, rough: 0.18 });
+      this._box(3.82, 0.07, 1.84, 0xe8be66, 0, 0.42, 0, chassis, { metal: 0.82, rough: 0.22 });
+      this._box(2.42, 0.05, 1.70, 0xe8be66, -0.30, 1.18, 0, chassis, { metal: 0.82, rough: 0.22 });
+      this._box(0.12, 0.36, 1.12, 0xe8be66, 1.90, 0.70, 0, chassis, { metal: 0.85, rough: 0.2 });
+      this._box(0.14, 0.26, 0.96, 0x1e293b, 1.92, 0.70, 0, chassis);
+      this._box(0.16, 0.14, 0.26, 0x25508a, 0.72, 1.15, -0.96, chassis);
+      this._box(0.16, 0.14, 0.26, 0x25508a, 0.72, 1.15, 0.96, chassis);
+      for (const wx of [-1.22, 1.20]) for (const wz of [-0.90, 0.90]) addWheel(wx, wz, 0.39, 0.28, wx > 0, 0xe8be66);
+      addLights(1.92, -1.92, 0.78, 0.58);
     } else {
-      // Upgraded Sports Coupe (low aerodynamic body, sloped hood, tinted glass, spoiler, dual exhausts!)
-      halfLen = 1.72;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.56, 1.62), paint);
+      // 2. Champagne Gold & Midnight Navy Sports Coupe!
+      halfLen = 1.74;
+      const goldPaint = this._mat(0xd9be7a, 0.14, 0.86);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.56, 1.66), goldPaint);
       body.position.y = 0.52; body.castShadow = true; chassis.add(body);
-      // Racing hood stripe
-      this._box(1.5, 0.04, 0.26, 0xf8fafc, 0.88, 0.81, 0, chassis, { cast: false });
-      // Sloped windshield + fastback cabin
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.48, 1.38), glassMat);
-      cabin.position.set(-0.24, 1.0, 0); cabin.castShadow = true; chassis.add(cabin);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.32), paint);
-      roof.position.set(-0.28, 1.26, 0); chassis.add(roof);
-      // Side mirrors & rear spoiler
-      this._box(0.16, 0.10, 0.24, color, 0.52, 0.88, -0.88, chassis);
-      this._box(0.16, 0.10, 0.24, color, 0.52, 0.88, 0.88, chassis);
-      this._box(0.32, 0.07, 1.54, paint, -1.48, 1.08, 0, chassis);
-      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.46, 0.92, -0.52, chassis);
-      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.46, 0.92, 0.52, chassis);
-      // Dual chrome exhaust tips
+      // Dark navy lower aero skirt & diffuser
+      this._box(3.48, 0.12, 1.70, 0x18294c, 0, 0.28, 0, chassis);
+      // Sloped windshield + fastback dark navy cabin & roof
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.46, 1.38), glassMat);
+      cabin.position.set(-0.24, 0.98, 0); cabin.castShadow = true; chassis.add(cabin);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.10, 1.34), navyMat);
+      roof.position.set(-0.26, 1.24, 0); chassis.add(roof);
+      // Aggressive dark front grille
+      this._box(0.10, 0.26, 0.94, 0x0f172a, 1.73, 0.46, 0, chassis);
+      // Gold side mirrors & navy rear spoiler
+      this._box(0.16, 0.10, 0.24, 0xd9be7a, 0.52, 0.88, -0.88, chassis);
+      this._box(0.16, 0.10, 0.24, 0xd9be7a, 0.52, 0.88, 0.88, chassis);
+      this._box(0.32, 0.08, 1.54, 0x18294c, -1.50, 1.08, 0, chassis);
+      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.48, 0.92, -0.52, chassis);
+      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.48, 0.92, 0.52, chassis);
       for (const ez of [-0.42, 0.42]) {
         const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8), chromeMat);
-        ex.rotation.z = Math.PI / 2; ex.position.set(-1.72, 0.34, ez); chassis.add(ex);
+        ex.rotation.z = Math.PI / 2; ex.position.set(-1.74, 0.34, ez); chassis.add(ex);
       }
-      for (const wx of [-1.06, 1.06]) for (const wz of [-0.81, 0.81]) addWheel(wx, wz, 0.33, 0.25, wx > 0);
-      addLights(1.70, -1.70, 0.54, 0.48);
+      for (const wx of [-1.08, 1.08]) for (const wz of [-0.82, 0.82]) addWheel(wx, wz, 0.33, 0.25, wx > 0, 0xe8be66);
+      addLights(1.73, -1.73, 0.54, 0.50);
     }
 
     g.position.set(x, parent === this.scene ? 0 : z, parent === this.scene ? z : 0);
@@ -908,15 +970,28 @@ class BusinessCity3D {
     };
   }
 
-  _buildPlayerCar() {
-    this.playerCarObj = this._buildVehicle("sports", 0xff4500, 4.4, 3.6, "x", 1, 0);
-    this.playerCarObj.mesh.visible = false;
+  _buildPlayerCar(vehicleType = "gold_sports") {
+    const prevPos = this.playerCar ? this.playerCar.position.clone() : new THREE.Vector3(4.4, 0, 3.6);
+    const prevRot = this.playerCar ? this.playerCar.rotation.y : 0;
+    const wasVis = this.playerCar ? this.playerCar.visible : false;
+    if (this.playerCar) this.scene.remove(this.playerCar);
+    this.activeVehicleType = vehicleType;
+    this.playerCarObj = this._buildVehicle(vehicleType, 0xd9be7a, prevPos.x, prevPos.z, "x", 1, 0);
+    this.playerCarObj.mesh.rotation.y = prevRot;
+    this.playerCarObj.mesh.visible = wasVis;
     this.playerCar = this.playerCarObj.mesh;
     this.carSpeed = 0;
   }
 
+  setPlayerVehicle(vehicleType) {
+    this._buildPlayerCar(vehicleType);
+    if (this.ownsCar || this.drivingMode) this.playerCar.visible = true;
+    return this.activeVehicleType;
+  }
+
   honkHorn() {
-    if (window.MBE_AUDIO?.playHorn) window.MBE_AUDIO.playHorn();
+    const vType = this.drivingMode ? (this.activeVehicleType || "gold_sports") : "gold_sports";
+    if (window.MBE_AUDIO?.playHorn) window.MBE_AUDIO.playHorn(vType);
     const origin = this.drivingMode ? this.playerCar.position : (this.playerMesh ? this.playerMesh.position : new THREE.Vector3());
     // Expanding golden sound-wave ring around the horn source
     const ring = new THREE.Mesh(
@@ -1199,6 +1274,7 @@ class BusinessCity3D {
     } else {
       this.playerMesh.visible = true;
       this.playerMesh.position.set(this.playerCar.position.x + 1.8, 0, this.playerCar.position.z);
+      if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(0, null, false);
     }
     return this.drivingMode;
   }
@@ -1616,7 +1692,9 @@ class BusinessCity3D {
         if (this.playerCarObj.brakeMat) this.playerCarObj.brakeMat.emissiveIntensity = braking ? 3.0 : 0.6;
         if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.sin(t * 14) * Math.min(0.03, this.carSpeed * 0.0025);
         speedRatio = this.carSpeed / 15.0;
+        if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(speedRatio, this.activeVehicleType || "gold_sports", true);
       } else {
+        if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(0, null, false);
         if (inputMag > 0.1) {
           this.walkTarget = null;
           actor.position.x = Math.max(-36, Math.min(36, actor.position.x + (dx / inputMag) * 7.0 * dt));
