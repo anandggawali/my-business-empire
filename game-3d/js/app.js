@@ -632,7 +632,7 @@
     $("customer-callout").classList.add("hidden");
     $("game-hud").classList.add("hidden");
     $("talk-overlay").classList.remove("hidden");
-    if (getScene()) getScene().enterTalkCamera();
+    if (getScene()) getScene().enterTalkCamera(c.product_id);
 
     $("talk-avatar-thumb").src = c.avatar.img;
 
@@ -725,7 +725,7 @@
       const rev = Number(res.revenue), netProf = Number(res.net_profit);
       state.meta.dailySales = (state.meta.dailySales || 0) + rev;
       saveMeta();
-      if (netProf >= 0) { AUDIO.playCashRegister(); if (getScene()) getScene().celebrateCustomer(); toast(`Deal closed! Profit +${fmt(netProf)}`, "good"); }
+      if (netProf >= 0) { AUDIO.playCashRegister(); if (getScene()) getScene().celebrateCustomer(c.product_id); toast(`Deal closed! Handing over ${c.product_name}! Profit +${fmt(netProf)}`, "good"); }
       else { AUDIO.playSad(); toast(`Sold at a LOSS: ${fmt(netProf)}`, "bad"); }
       await refreshState();
       const ch = getTodayChallenge();
@@ -737,7 +737,7 @@
         state.activeCustomer = null; setTimeout(spawnBackgroundCustomer, 2000);
         return;
       }
-      setTimeout(() => { exitTalkMode(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 1500);
+      setTimeout(() => { exitTalkMode(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 2800);
     } catch (err) { toast(err.message, "bad"); }
   }
 

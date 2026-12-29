@@ -274,6 +274,29 @@ class BusinessCity3D {
     // Red welcome carpet
     this._box(2.2, 0.05, 1.8, 0xdc2626, 0, 0.09, 3.55, g, { cast: false });
 
+    // === ALWAYS-VISIBLE 3D PRODUCT SHOWCASE COUNTER & SHOP WINDOW DISPLAY ===
+    this.shopProductMeshes = {};
+    // Warm wooden storefront display rack
+    this._box(5.6, 0.52, 0.72, 0x92400e, 0, 0.26, 3.05, g);
+    this._box(5.75, 0.08, 0.82, 0xd97706, 0, 0.54, 3.05, g);
+    const prodSlots = [
+      ["rc_car", -2.2, 0.72, 3.05],
+      ["teddy_bear", -1.4, 0.78, 3.05],
+      ["blocks_set", -0.65, 0.72, 3.05],
+      ["mini_robot", 0.65, 0.82, 3.05],
+      ["cricket_set", 1.4, 0.82, 3.05],
+      ["art_kit", 2.15, 0.72, 3.05],
+      ["puzzle_board", -2.0, 1.38, 2.3],
+      ["color_pencils", 2.0, 1.38, 2.3],
+    ];
+    prodSlots.forEach(([pid, px, py, pz]) => {
+      const m = this._make3DProduct(pid);
+      m.position.set(px, py, pz);
+      m.scale.setScalar(0.85);
+      g.add(m);
+      this.shopProductMeshes[pid] = m;
+    });
+
     // === UNLOCKABLE STAGE 2: EXTENDED EAST WING ===
     const wing = new THREE.Group();
     this._box(3.4, 3.7, 4.4, 0xffffff, 5.3, 1.85, 0.2, wing, { map: brickTex });
@@ -357,6 +380,52 @@ class BusinessCity3D {
     g.add(pup); this.upgradeMeshes["rew_pet_pup"] = pup;
 
     return g;
+  }
+
+  _make3DProduct(productId) {
+    const pg = new THREE.Group();
+    if (productId === "rc_car") {
+      this._box(0.56, 0.16, 0.30, 0xef4444, 0, 0.08, 0, pg, { rough: 0.25, metal: 0.6 });
+      this._box(0.28, 0.12, 0.26, 0x1e293b, -0.04, 0.20, 0, pg);
+      for (const wx of [-0.18, 0.18]) for (const wz of [-0.15, 0.15]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), this._mat(0x111827));
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.07, wz); pg.add(w);
+      }
+    } else if (productId === "teddy_bear") {
+      const fur = this._mat(0xc27834, 0.9);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), fur); body.position.y = 0.18; pg.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), fur); head.position.y = 0.42; pg.add(head);
+      const earL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), fur); earL.position.set(-0.1, 0.54, 0); pg.add(earL);
+      const earR = earL.clone(); earR.position.x = 0.1; pg.add(earR);
+      this._box(0.14, 0.05, 0.06, 0xdc2626, 0, 0.29, 0.14, pg); // red bow
+    } else if (productId === "blocks_set") {
+      this._box(0.22, 0.22, 0.22, 0xf59e0b, -0.12, 0.11, 0, pg);
+      this._box(0.22, 0.22, 0.22, 0x3b82f6, 0.12, 0.11, 0, pg);
+      this._box(0.22, 0.22, 0.22, 0x10b981, 0, 0.33, 0, pg);
+    } else if (productId === "mini_robot") {
+      this._box(0.32, 0.34, 0.22, 0x6366f1, 0, 0.24, 0, pg, { rough: 0.25, metal: 0.65 });
+      this._box(0.24, 0.20, 0.20, 0x818cf8, 0, 0.52, 0, pg, { rough: 0.25, metal: 0.65 });
+      this._box(0.06, 0.05, 0.04, 0x22d3ee, -0.06, 0.53, 0.11, pg, { emissive: 0x06b6d4, ei: 1.8 });
+      this._box(0.06, 0.05, 0.04, 0x22d3ee, 0.06, 0.53, 0.11, pg, { emissive: 0x06b6d4, ei: 1.8 });
+    } else if (productId === "cricket_set") {
+      const bat = this._box(0.11, 0.52, 0.06, 0xe8c391, -0.08, 0.26, 0, pg); bat.rotation.z = 0.18;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), this._mat(0xdc2626, 0.3));
+      ball.position.set(0.16, 0.08, 0.06); pg.add(ball);
+    } else if (productId === "art_kit") {
+      this._box(0.44, 0.26, 0.20, 0xec4899, 0, 0.13, 0, pg);
+      this._box(0.36, 0.08, 0.22, 0xfde047, 0, 0.22, 0, pg);
+    } else if (productId === "puzzle_board") {
+      this._box(0.46, 0.34, 0.08, 0x3b82f6, 0, 0.17, 0, pg);
+      this._box(0.28, 0.18, 0.10, 0xfbbf24, 0, 0.17, 0, pg);
+    } else {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.30, 12), this._mat(0x14b8a6));
+      cup.position.y = 0.15; pg.add(cup);
+      [[-0.05, 0xef4444], [0, 0xfacc15], [0.05, 0x3b82f6]].forEach(([ox, col]) => {
+        const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 8), this._mat(col));
+        pen.position.set(ox, 0.34, 0); pg.add(pen);
+      });
+    }
+    return pg;
   }
 
   _buildCompetitorShop(title, sub, roofColor, accentColor, wallColor) {
@@ -631,26 +700,61 @@ class BusinessCity3D {
     triggerCharacterGreeting(this.playerMesh, 2.0);
   }
 
-  enterTalkCamera() {
+  enterTalkCamera(productId = "teddy_bear") {
     this.talkMode = true;
     this.drivingMode = false;
+    this.handoffActive = false;
+    this.handoffProgress = 0;
     Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = false; });
+
+    // Place owner on LEFT facing RIGHT directly at customer!
     if (this.playerMesh) {
       this.playerMesh.visible = true;
-      this.playerMesh.position.set(-1.15, 0, 0.5);
-      this.playerMesh.rotation.y = Math.PI * 0.62;
+      this.playerMesh.position.set(-1.55, 0, 0.25);
+      this.playerMesh.rotation.y = Math.PI * 0.5;
       setCharacterFacing(this.playerMesh, false);
     }
+    // Place customer on RIGHT facing LEFT directly at owner!
     if (this.customerMesh) {
-      this.customerMesh.position.set(1.15, 0, -0.35);
-      this.customerMesh.rotation.y = -Math.PI * 0.35;
+      this.customerMesh.position.set(1.55, 0, -0.05);
+      this.customerMesh.rotation.y = -Math.PI * 0.5;
       setCharacterFacing(this.customerMesh, true);
       this.customerState = "waiting";
+      // Trigger pointing finger pose toward the requested product!
+      pulseCharacterMouth(this.customerMesh, 4);
     }
+
+    // Spawn spotlighted 3D product right between them with golden bouncing pointer arrow!
+    if (this.showcaseGroup) this.scene.remove(this.showcaseGroup);
+    if (this.carriedProduct && this.customerMesh) { this.customerMesh.remove(this.carriedProduct); this.carriedProduct = null; }
+    const sg = new THREE.Group();
+    const item = this._make3DProduct(productId);
+    item.scale.setScalar(1.75);
+    sg.add(item);
+    // Golden spotlight halo ring under item
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.62, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+    );
+    halo.rotation.x = -Math.PI / 2; halo.position.y = -0.15; sg.add(halo);
+    // Bouncing downward golden pointer arrow showing what they want!
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.20, 0.42, 4),
+      this._mat(0xfacc15, 0.2, 0.8, null, 0xf59e0b, 0.6)
+    );
+    arrow.rotation.x = Math.PI; arrow.position.y = 1.18; sg.add(arrow);
+    sg.userData = { item, arrow, productId };
+    sg.position.set(0, 1.05, 0.15);
+    this.scene.add(sg);
+    this.showcaseGroup = sg;
   }
 
   exitTalkCamera() {
     this.talkMode = false;
+    if (this.showcaseGroup && !this.handoffActive) {
+      this.scene.remove(this.showcaseGroup);
+      this.showcaseGroup = null;
+    }
     Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = true; });
     if (this.customerMesh) this.customerMesh.userData.isTalking = false;
   }
@@ -663,16 +767,33 @@ class BusinessCity3D {
     if (this.customerMesh) pulseCharacterMouth(this.customerMesh, visemeIdx);
   }
 
-  celebrateCustomer() {
+  celebrateCustomer(productId = "teddy_bear") {
+    // Animate physical product HAND-OFF from owner (left) -> customer (right)!
     if (this.customerMesh) {
-      this.customerMesh.userData.mood = "happy";
       this.customerMesh.userData.isTalking = false;
+      this.customerMesh.userData.mood = "happy";
     }
     if (this.playerMesh) this.playerMesh.userData.mood = "happy";
+    this.handoffActive = true;
+    this.handoffProgress = 0;
+    this.handoffProductId = this.showcaseGroup?.userData?.productId || productId;
+
     setTimeout(() => {
+      // Attach purchased 3D product into the customer's hands so they carry it away!
+      if (this.showcaseGroup) { this.scene.remove(this.showcaseGroup); this.showcaseGroup = null; }
+      this.handoffActive = false;
+      if (this.customerMesh) {
+        const bag = this._make3DProduct(this.handoffProductId);
+        bag.scale.setScalar(1.3);
+        bag.position.set(0.62, 0.92, 0.35);
+        this.customerMesh.add(bag);
+        this.carriedProduct = bag;
+        this.customerMesh.userData.mood = "idle";
+        setCharacterFacing(this.customerMesh, false);
+      }
       if (this.playerMesh) this.playerMesh.userData.mood = "idle";
       this.customerState = "leaving";
-    }, 1400);
+    }, 1500);
   }
 
   dismissCustomer() {
@@ -792,6 +913,22 @@ class BusinessCity3D {
       this.trophyGroup.children.forEach((ch, idx) => { if (idx > 0) ch.rotation.y += dt * 1.8; });
     }
     if (this.showroomCar) this.showroomCar.mesh.rotation.y += dt * 0.5;
+    if (this.showcaseGroup) {
+      const ud = this.showcaseGroup.userData;
+      if (ud.item) ud.item.rotation.y += dt * 1.9;
+      if (ud.arrow) ud.arrow.position.y = 1.18 + Math.sin(t * 7) * 0.14;
+      if (this.handoffActive) {
+        this.handoffProgress = Math.min(1, (this.handoffProgress || 0) + dt * 1.4);
+        const p = this.handoffProgress;
+        // Arc smoothly from owner (-1.2) right into customer (+1.2)!
+        const hx = -1.15 + p * 2.35;
+        const hy = 1.15 + Math.sin(p * Math.PI) * 0.95;
+        this.showcaseGroup.position.set(hx, hy, 0.25);
+        if (ud.arrow) ud.arrow.visible = false;
+      } else {
+        this.showcaseGroup.position.y = 1.05 + Math.sin(t * 3.0) * 0.1;
+      }
+    }
     if (this.mascotTail) this.mascotTail.rotation.z = Math.sin(t * 10) * 0.45;
     this.clouds.forEach((cl) => { cl.position.x += dt * 0.85; if (cl.position.x > 85) cl.position.x = -85; });
 
@@ -896,10 +1033,10 @@ class BusinessCity3D {
       this.camera.position.set(Math.sin(ang) * 28, 13.5, Math.cos(ang) * 28 - 2);
       this.camera.lookAt(0, 2.2, -3.2);
     } else if (this.talkMode && this.customerMesh) {
-      // Cinematic GTA / Car-Sale over-the-shoulder view looking right at the talking customer!
-      const camPos = new THREE.Vector3(-2.6, 2.05, 4.1);
-      const lookAt = new THREE.Vector3(0.2, 1.38, -0.15);
-      this.camera.position.lerp(camPos, 0.1);
+      // Wide cinematic front-facing 3D view: owner LEFT facing RIGHT, product CENTER, customer RIGHT facing LEFT!
+      const camPos = new THREE.Vector3(0.0, 1.95, 5.15);
+      const lookAt = new THREE.Vector3(0.0, 1.25, 0.1);
+      this.camera.position.lerp(camPos, 0.12);
       this.camera.lookAt(lookAt);
     } else {
       const distZ = this.drivingMode ? 18.5 : 15.2;

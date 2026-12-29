@@ -92,6 +92,66 @@ export const SPRITE_SETS = {
     aspect: 1.0,
     baseH: 2.40,
   },
+  marketing_director: {
+    idle: ["./assets/sprites/marketing_director/mkt_idle.png", "./assets/sprites/marketing_director/mkt_confident.png"],
+    walk: [
+      "./assets/sprites/marketing_director/mkt_walk_1.png",
+      "./assets/sprites/marketing_director/mkt_idle.png",
+      "./assets/sprites/marketing_director/mkt_walk_2.png",
+      "./assets/sprites/marketing_director/mkt_idle.png",
+    ],
+    greeting: ["./assets/sprites/marketing_director/mkt_wave.png"],
+    speaking: [
+      "./assets/sprites/marketing_director/mkt_idle.png",
+      "./assets/sprites/marketing_director/mkt_talk_open.png",
+      "./assets/sprites/marketing_director/mkt_confident.png",
+      "./assets/sprites/marketing_director/mkt_talk_o.png",
+      "./assets/sprites/marketing_director/mkt_talk_o.png",
+    ],
+    celebrating: ["./assets/sprites/marketing_director/mkt_celebrate.png"],
+    aspect: 1.0,
+    baseH: 2.40,
+  },
+  fashion_designer: {
+    idle: ["./assets/sprites/fashion_designer/fash_idle.png", "./assets/sprites/fashion_designer/fash_confident.png"],
+    walk: [
+      "./assets/sprites/fashion_designer/fash_walk_1.png",
+      "./assets/sprites/fashion_designer/fash_idle.png",
+      "./assets/sprites/fashion_designer/fash_walk_2.png",
+      "./assets/sprites/fashion_designer/fash_idle.png",
+    ],
+    greeting: ["./assets/sprites/fashion_designer/fash_wave.png"],
+    speaking: [
+      "./assets/sprites/fashion_designer/fash_idle.png",
+      "./assets/sprites/fashion_designer/fash_talk_open.png",
+      "./assets/sprites/fashion_designer/fash_confident.png",
+      "./assets/sprites/fashion_designer/fash_talk_o.png",
+      "./assets/sprites/fashion_designer/fash_talk_o.png",
+    ],
+    celebrating: ["./assets/sprites/fashion_designer/fash_celebrate.png"],
+    aspect: 1.0,
+    baseH: 2.40,
+  },
+  stock_analyst: {
+    idle: ["./assets/sprites/stock_analyst/anl_idle.png", "./assets/sprites/stock_analyst/anl_confident.png"],
+    walk: [
+      "./assets/sprites/stock_analyst/anl_walk_1.png",
+      "./assets/sprites/stock_analyst/anl_idle.png",
+      "./assets/sprites/stock_analyst/anl_walk_2.png",
+      "./assets/sprites/stock_analyst/anl_idle.png",
+    ],
+    greeting: ["./assets/sprites/stock_analyst/anl_wave.png"],
+    speaking: [
+      "./assets/sprites/stock_analyst/anl_idle.png",
+      "./assets/sprites/stock_analyst/anl_talk_open.png",
+      "./assets/sprites/stock_analyst/anl_confident.png",
+      "./assets/sprites/stock_analyst/anl_talk_o.png",
+      "./assets/sprites/stock_analyst/anl_talk_o.png",
+    ],
+    celebrating: ["./assets/sprites/stock_analyst/anl_celebrate.png"],
+    aspect: 1.0,
+    baseH: 2.40,
+  },
 };
 
 function getRawSpriteTex(url) {
@@ -116,6 +176,9 @@ function inferAvatarId(cfg = {}) {
   if (img.includes("finance_wizard")) return "finance_wizard";
   if (img.includes("realestate_tycoon")) return "realestate_tycoon";
   if (img.includes("tech_entrepreneur")) return "tech_entrepreneur";
+  if (img.includes("marketing_director")) return "marketing_director";
+  if (img.includes("fashion_designer")) return "fashion_designer";
+  if (img.includes("stock_analyst")) return "stock_analyst";
   return cfg.avatarId || null;
 }
 
