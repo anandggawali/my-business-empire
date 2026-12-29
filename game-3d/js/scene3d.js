@@ -318,11 +318,12 @@ class BusinessCity3D {
     // Heritage cornice roof + dark navy & gold trim band + rooftop balustrade parapet
     this._box(8.05, 0.34, 5.9, 0x0f172a, 0, 4.72, 0, g);
     this._box(7.9, 0.16, 5.75, 0xd99b26, 0, 4.5, 0, g, { metal: 0.45, rough: 0.32 });
-    // Carved balustrade posts along roof edge
+    // Carved balustrade posts along roof edge (open center bay behind signboard!)
     for (let px = -3.4; px <= 3.4; px += 0.68) {
-      this._box(0.14, 0.42, 0.14, 0xf2dfc0, px, 5.08, 2.75, g);
+      if (Math.abs(px) > 3.05) this._box(0.14, 0.42, 0.14, 0xf2dfc0, px, 5.08, 2.75, g);
     }
-    this._box(7.4, 0.12, 0.2, 0xd9b88c, 0, 5.32, 2.75, g);
+    this._box(0.9, 0.12, 0.2, 0xd9b88c, -3.35, 5.32, 2.75, g);
+    this._box(0.9, 0.12, 0.2, 0xd9b88c, 3.35, 5.32, 2.75, g);
 
     // Carved corner sandstone pilasters & entrance columns (Zaveri / Crawford arches!)
     [-3.55, -1.05, 1.05, 3.55].forEach((cx) => {
@@ -331,18 +332,21 @@ class BusinessCity3D {
       this._box(0.48, 0.26, 0.44, 0xb59164, cx, 0.26, 2.66, g);
     });
 
-    // Big crisp ornate Signboard (navy blue + gold frame + crest finials!)
+    // Big crisp ornate Signboard (navy blue + gold frame + crest finials, clear of parapet & softly lit at night!)
     const signTex = createSignTexture("WONDER TOY SHOP", "YOUR EMPIRE HQ", "#0f172a", "#ffffff", "#fbbf24");
-    const signFrame = this._box(6.15, 1.48, 0.30, 0xd99b26, 0, 5.62, 2.62, g, { metal: 0.5, rough: 0.28 });
+    const signFrame = this._box(6.15, 1.48, 0.30, 0xd99b26, 0, 5.65, 2.86, g, { metal: 0.5, rough: 0.28 });
     void signFrame;
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.24, 0.34), this._mat(0xffffff, 0.5, 0.06, signTex));
-    sign.position.set(0, 5.62, 2.62);
+    const signMat = this._mat(0xffffff, 0.5, 0.06, signTex, 0xfde68a, 0.28);
+    signMat.emissiveMap = signTex;
+    this.windowMats.push(signMat);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.24, 0.34), signMat);
+    sign.position.set(0, 5.65, 2.86);
     g.add(sign);
     this.shopSigns.push(sign);
     // Gold ornamental finial spheres on top of sign
     [-2.9, 0, 2.9].forEach((fx) => {
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), this._mat(0xfbbf24, 0.18, 0.85));
-      f.position.set(fx, 6.45, 2.62); g.add(f);
+      f.position.set(fx, 6.48, 2.86); g.add(f);
     });
 
     // Sloped Royal-Blue & Cream Striped Awning with Gold Trim (Crawford / Linking Road signature!)
@@ -1103,7 +1107,9 @@ class BusinessCity3D {
   updateShopSign(name, sub = "EMPIRE HQ") {
     this.activeShopName = name || this.activeShopName || "MY SHOP";
     if (!this.shopSigns[0]) return;
-    this.shopSigns[0].material.map = createSignTexture(this.activeShopName.toUpperCase(), sub.toUpperCase(), "#0f172a", "#fff", "#fbbf24");
+    const tex = createSignTexture(this.activeShopName.toUpperCase(), sub.toUpperCase(), "#0f172a", "#fff", "#fbbf24");
+    this.shopSigns[0].material.map = tex;
+    this.shopSigns[0].material.emissiveMap = tex;
     this.shopSigns[0].material.needsUpdate = true;
   }
 
