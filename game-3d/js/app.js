@@ -415,8 +415,8 @@
         <h2 style="margin:0 0 6px;">🗺️ Choose Your Starting Market!</h2>
         <p class="muted" style="margin:0 0 8px;">Start free in <strong>Crawford Market</strong> or <strong>Linking Road</strong>. Grow your Net Worth to unlock Delhi Gold Market, Chandni Chowk, BKC &amp; Dalal Street!</p>
         <div class="india-map-wrap">
-          <span class="map-land-label" style="top:16%;left:45%;">New Delhi</span>
-          <span class="map-land-label" style="top:64%;left:14%;">Mumbai</span>
+          <span class="map-land-label" style="top:8%;left:10%;">North India • New Delhi</span>
+          <span class="map-land-label" style="top:86%;left:36%;">West India • Mumbai</span>
           ${DATA.MARKETS.map((m) => {
             const free = m.unlockNW === 0;
             return `<button type="button" class="map-pin ${free ? "unlocked" : "locked"} ${d.marketId === m.id ? "active" : ""}" style="left:${m.mapX}%;top:${m.mapY}%;" data-wmkt="${m.id}" ${free ? "" : "disabled"}>
@@ -508,8 +508,8 @@
       `Net Worth: ${fmt(nw)} • Owned Markets: ${state.meta.ownedMarkets.length} / ${DATA.MARKETS.length}`,
       `
         <div class="india-map-wrap">
-          <span class="map-land-label" style="top:14%;left:45%;">New Delhi</span>
-          <span class="map-land-label" style="top:64%;left:12%;">Mumbai</span>
+          <span class="map-land-label" style="top:8%;left:10%;">North India • New Delhi</span>
+          <span class="map-land-label" style="top:86%;left:36%;">West India • Mumbai</span>
           ${DATA.MARKETS.map((m) => {
             const owned = state.meta.ownedMarkets.includes(m.id);
             const active = state.meta.activeMarketId === m.id;
