@@ -62,6 +62,7 @@ import kotlin.math.roundToInt
  */
 enum class OwnerAnimationState {
     IDLE,
+    WALKING,
     GREETING,
     SPEAKING,
     CELEBRATING,
@@ -86,6 +87,13 @@ enum class MarketDistrict(
 private val IDLE_FRAMES = listOf(
     R.drawable.ceo_idle,
     R.drawable.ceo_confident,
+)
+
+private val WALK_FRAMES = listOf(
+    R.drawable.ceo_walk_1,
+    R.drawable.ceo_walk_2,
+    R.drawable.ceo_walk_3,
+    R.drawable.ceo_walk_4,
 )
 
 private val SPEAKING_FRAMES = listOf(
@@ -120,6 +128,7 @@ fun AnimatedBusinessOwner(
     onClick: (() -> Unit)? = null,
 ) {
     var idleIndex by remember { mutableIntStateOf(0) }
+    var walkIndex by remember { mutableIntStateOf(0) }
     var speakIndex by remember { mutableIntStateOf(0) }
 
     // Drive instant frame swaps using exact coroutine delays (zero crossfade blur!)
@@ -130,6 +139,14 @@ fun AnimatedBusinessOwner(
                 while (true) {
                     delay(3_000L)
                     idleIndex = (idleIndex + 1) % IDLE_FRAMES.size
+                }
+            }
+
+            OwnerAnimationState.WALKING -> {
+                walkIndex = 0
+                while (true) {
+                    delay(145L)
+                    walkIndex = (walkIndex + 1) % WALK_FRAMES.size
                 }
             }
 
@@ -150,6 +167,7 @@ fun AnimatedBusinessOwner(
     @DrawableRes
     val activeDrawable = when (state) {
         OwnerAnimationState.IDLE -> IDLE_FRAMES[idleIndex]
+        OwnerAnimationState.WALKING -> WALK_FRAMES[walkIndex]
         OwnerAnimationState.GREETING -> R.drawable.ceo_wave
         OwnerAnimationState.SPEAKING -> SPEAKING_FRAMES[speakIndex]
         OwnerAnimationState.CELEBRATING -> R.drawable.ceo_happy_laugh
@@ -191,7 +209,7 @@ fun AnimatedBusinessOwner(
     val offsetYDp = when (state) {
         OwnerAnimationState.IDLE -> breathingOffsetY
         OwnerAnimationState.CELEBRATING -> celebrateBounceY
-        OwnerAnimationState.GREETING, OwnerAnimationState.SPEAKING -> 0f
+        OwnerAnimationState.WALKING, OwnerAnimationState.GREETING, OwnerAnimationState.SPEAKING -> 0f
     }
 
     val effectiveShadowScale = if (state == OwnerAnimationState.CELEBRATING) shadowScale else 1f
@@ -282,7 +300,8 @@ fun BusinessOwnerMarketPreviewScreen(
                 animState = OwnerAnimationState.IDLE
             }
 
-            OwnerAnimationState.IDLE -> Unit
+            OwnerAnimationState.IDLE,
+            OwnerAnimationState.WALKING -> Unit
         }
     }
 
@@ -395,6 +414,10 @@ fun BusinessOwnerMarketPreviewScreen(
                         speechBubbleText = null
                         isAudioPlaying = false
                         animState = OwnerAnimationState.IDLE
+                    }
+                    PreviewStateButton("Walk", Color(0xFF0EA5E9)) {
+                        speechBubbleText = null
+                        animState = OwnerAnimationState.WALKING
                     }
                     PreviewStateButton("Greet", Color(0xFF2563EB)) {
                         speechBubbleText = null

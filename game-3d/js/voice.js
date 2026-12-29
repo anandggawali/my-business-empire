@@ -1,17 +1,27 @@
-// Multilingual Voice Interaction Layer with Real-Time Lip-Sync Callbacks (Web Speech API STT + TTS)
+// Multilingual Voice Interaction Layer with REAL Word/Syllable-Boundary Lip-Sync!
+// Emits `onWord` on every spoken word (via SpeechSynthesisUtterance.onboundary) so characters
+// snap mouth shapes open on actual spoken syllables and close cleanly on pauses/silence.
 window.MBE_VOICE = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
   let listening = false;
   let enabled = true;
   let lipTimer = null;
+  let syllableTimer = null;
 
   function isSupportedSTT() { return Boolean(SR); }
   function isSupportedTTS() { return Boolean(window.speechSynthesis); }
   function setEnabled(val) { enabled = Boolean(val); if (!enabled) stopAll(); }
 
-  function stopAll() {
+  function _clearTimers() {
     clearTimeout(lipTimer);
+    clearInterval(syllableTimer);
+    lipTimer = null;
+    syllableTimer = null;
+  }
+
+  function stopAll() {
+    _clearTimers();
     if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
     try { if (recognition && listening) recognition.stop(); } catch (_) {}
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
@@ -19,18 +29,41 @@ window.MBE_VOICE = (() => {
   }
 
   function speak(text, locale = "en-IN", pitch = 1.0, rate = 1.0, callbacks = {}) {
-    clearTimeout(lipTimer);
+    _clearTimers();
     if (!text) return;
-    // Always animate lip-sync for ~duration even if browser blocks audio autoplay!
-    const estMs = Math.max(1200, Math.min(6500, text.length * 68));
+    const estMs = Math.max(1200, Math.min(7000, text.length * 66));
+    let sawBoundary = false;
+
     if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(true);
     if (callbacks.onStart) callbacks.onStart();
 
+    const finish = () => {
+      _clearTimers();
+      if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+      if (callbacks.onEnd) callbacks.onEnd();
+    };
+
+    const pulseMouth = (intensity = 1) => {
+      if (window.MBE_SCENE && typeof window.MBE_SCENE.pulseCustomerMouth === "function") {
+        window.MBE_SCENE.pulseCustomerMouth(intensity);
+      }
+      if (callbacks.onWord) callbacks.onWord(intensity);
+    };
+
+    // Fallback rhythmic syllable ticker only if browser TTS lacks onboundary events
+    const startFallbackPulse = () => {
+      if (syllableTimer) return;
+      let step = 0;
+      syllableTimer = setInterval(() => {
+        if (sawBoundary) { clearInterval(syllableTimer); syllableTimer = null; return; }
+        step++;
+        pulseMouth((step % 4) + 1);
+      }, 175);
+    };
+
     if (!enabled || !isSupportedTTS()) {
-      lipTimer = setTimeout(() => {
-        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
-        if (callbacks.onEnd) callbacks.onEnd();
-      }, estMs);
+      startFallbackPulse();
+      lipTimer = setTimeout(finish, estMs);
       return;
     }
 
@@ -47,27 +80,28 @@ window.MBE_VOICE = (() => {
         voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
       if (match) utter.voice = match;
 
-      utter.onend = () => {
-        clearTimeout(lipTimer);
-        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
-        if (callbacks.onEnd) callbacks.onEnd();
+      // REAL word-boundary lip-sync!
+      utter.onboundary = (ev) => {
+        if (ev.name === "word" || ev.charLength > 0) {
+          sawBoundary = true;
+          const word = text.slice(ev.charIndex, ev.charIndex + (ev.charLength || 3)).toLowerCase();
+          // Simple vowel/viseme mapping -> frame index hint
+          let viseme = 1; // open talk
+          if (/[ou०ोौ]/.test(word)) viseme = 3; // round O
+          else if (/[eiीेै]/.test(word)) viseme = 2; // wide smile/present
+          else if (word.length >= 5) viseme = 4; // point gesture on emphasized long word
+          pulseMouth(viseme);
+        }
       };
-      utter.onerror = () => {
-        clearTimeout(lipTimer);
-        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
-        if (callbacks.onEnd) callbacks.onEnd();
-      };
-      // Safety fallback in case a mobile browser skips onend
-      lipTimer = setTimeout(() => {
-        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
-        if (callbacks.onEnd) callbacks.onEnd();
-      }, estMs + 1500);
+
+      utter.onend = finish;
+      utter.onerror = finish;
+      startFallbackPulse();
+      lipTimer = setTimeout(finish, estMs + 1500);
       window.speechSynthesis.speak(utter);
     } catch (_) {
-      lipTimer = setTimeout(() => {
-        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
-        if (callbacks.onEnd) callbacks.onEnd();
-      }, estMs);
+      startFallbackPulse();
+      lipTimer = setTimeout(finish, estMs);
     }
   }
 

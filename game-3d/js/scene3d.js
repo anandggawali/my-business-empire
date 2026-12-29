@@ -8,7 +8,7 @@ import {
   createGrassTexture, createNameplateTexture, createSidewalkTexture,
   createSignTexture, createSkyDomeTexture,
 } from "./textures.js";
-import { animateRealisticCharacter, createRealisticCharacter, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
+import { animateRealisticCharacter, createRealisticCharacter, pulseCharacterMouth, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
 
 class BusinessCity3D {
   constructor(container) {
@@ -657,6 +657,10 @@ class BusinessCity3D {
 
   setCustomerTalking(flag) {
     if (this.customerMesh) this.customerMesh.userData.isTalking = Boolean(flag);
+  }
+
+  pulseCustomerMouth(visemeIdx = 1) {
+    if (this.customerMesh) pulseCharacterMouth(this.customerMesh, visemeIdx);
   }
 
   celebrateCustomer() {
