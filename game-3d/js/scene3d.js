@@ -249,9 +249,9 @@ class BusinessCity3D {
     this._box(7.8, 0.55, 5.8, 0x1e293b, 0, 4.65, 0, g);
     this._box(7.6, 0.22, 5.6, 0xff6b35, 0, 4.35, 0, g);
 
-    // Big crisp Signboard
+    // Big crisp Signboard (dark navy + gold with zero milky wash!)
     const signTex = createSignTexture("WONDER TOY SHOP", "YOUR EMPIRE HQ", "#0f172a", "#ffffff", "#fbbf24");
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.25, 0.28), this._mat(0xffffff, 0.35, 0.1, signTex, 0xffffff, 0.18));
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.25, 0.28), this._mat(0xffffff, 0.55, 0.05, signTex));
     sign.position.set(0, 5.4, 2.55);
     g.add(sign);
     this.shopSigns.push(sign);

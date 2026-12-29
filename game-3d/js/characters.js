@@ -218,11 +218,11 @@ export function createRealisticCharacter(cfg = {}) {
   // Accessories
   if (accessory === "cap") {
     const capMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 });
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.245, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), capMat);
-    crown.position.y = 0.26;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.258, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), capMat);
+    crown.position.y = 0.285;
     headGroup.add(crown);
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.24), capMat);
-    brim.position.set(0, 0.33, 0.20);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.038, 0.24), capMat);
+    brim.position.set(0, 0.35, 0.21);
     brim.rotation.x = 0.1;
     headGroup.add(brim);
   } else if (accessory === "crown") {

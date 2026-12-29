@@ -24,7 +24,7 @@ window.MBE_I18N = (() => {
       reputation: "Reputation",
       level: "Level",
       day: "Day",
-      serve_customer: "Customer",
+      serve_customer: "Talk",
       suppliers: "Suppliers",
       shop_prices: "Shop",
       finances: "Finances",

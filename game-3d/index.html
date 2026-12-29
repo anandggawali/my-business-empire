@@ -45,46 +45,48 @@
 
   <!-- Main Open-World HUD (Landscape + Portrait Optimized) -->
   <div id="game-hud" class="hidden">
-    <header class="hud-top">
-      <div class="hud-stats">
-        <div class="stat-pill cash"><span class="stat-lbl" data-i18n="cash">Cash</span><strong id="hud-cash">₹5,000</strong></div>
-        <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">Net Worth</span><strong id="hud-nw">₹5,000</strong></div>
-        <div class="stat-pill rep"><strong id="hud-rep">★ 65</strong></div>
-        <div class="stat-pill trophy" id="hud-trophy-pill" title="Business King Trophies">🏆 <strong id="hud-trophies">0</strong></div>
-        <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-day">D1</span></div>
-      </div>
-      <div class="hud-right">
-        <button id="btn-drive-toggle" class="icon-btn drive-btn hidden" title="Drive Sports Car">🚗 Drive</button>
-        <span id="hud-ai-badge" class="ai-badge-pill mock">Rule-Based</span>
-        <button id="btn-landscape" class="icon-btn" title="Fullscreen Landscape Mode">⛶</button>
-        <button id="btn-time-toggle" class="icon-btn" title="Day / Sunset / Night">☀️</button>
-        <button id="btn-weather-toggle" class="icon-btn" title="Toggle Rain">🌦️</button>
-        <select id="hud-lang-select" class="hud-select" aria-label="Language">
-          <option value="en">EN</option>
-          <option value="hi">हिं</option>
-          <option value="mr">मर</option>
-        </select>
-      </div>
-    </header>
+    <div class="hud-top-stack">
+      <header class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill cash"><span class="stat-lbl" data-i18n="cash">Cash</span><strong id="hud-cash">₹5,000</strong></div>
+          <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">Net Worth</span><strong id="hud-nw">₹5,000</strong></div>
+          <div class="stat-pill rep"><strong id="hud-rep">★ 65</strong></div>
+          <div class="stat-pill trophy" id="hud-trophy-pill" title="Business King Trophies">🏆 <strong id="hud-trophies">0</strong></div>
+          <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-day">D1</span></div>
+        </div>
+        <div class="hud-right">
+          <button id="btn-drive-toggle" class="icon-btn drive-btn hidden" title="Drive Sports Car">🚗 Drive</button>
+          <span id="hud-ai-badge" class="ai-badge-pill mock">Rule-Based</span>
+          <button id="btn-landscape" class="icon-btn" title="Fullscreen Landscape Mode">⛶</button>
+          <button id="btn-time-toggle" class="icon-btn" title="Day / Sunset / Night">☀️</button>
+          <button id="btn-weather-toggle" class="icon-btn" title="Toggle Rain">🌦️</button>
+          <select id="hud-lang-select" class="hud-select" aria-label="Language">
+            <option value="en">EN</option>
+            <option value="hi">हिं</option>
+            <option value="mr">मर</option>
+          </select>
+        </div>
+      </header>
 
-    <!-- Left Compact Daily Challenge & Rank Card -->
-    <div class="daily-hud-card" id="daily-hud-card">
-      <div class="daily-top">
-        <span id="daily-title">🎯 Daily Target</span>
-        <strong id="daily-progress-txt">₹0 / ₹1,200</strong>
-      </div>
-      <div class="prog-bar mini"><div id="daily-prog-fill" class="prog-fill orange" style="width:0%"></div></div>
-      <div class="daily-foot">
-        <span id="daily-prize-lbl">🎁 Gift: 🚗 Sports Car + ₹1,000</span>
-        <span id="rank-mini-badge" class="rank-chip">#2</span>
+      <div class="hud-sub-row">
+        <div class="daily-hud-card" id="daily-hud-card">
+          <div class="daily-top">
+            <span id="daily-title">🎯 Daily Target</span>
+            <strong id="daily-progress-txt">₹0 / ₹1,200</strong>
+          </div>
+          <div class="prog-bar mini"><div id="daily-prog-fill" class="prog-fill orange" style="width:0%"></div></div>
+          <div class="daily-foot">
+            <span id="daily-prize-lbl">🎁 Gift: 🚗 Sports Car + ₹1,000</span>
+            <span id="rank-mini-badge" class="rank-chip">#2</span>
+          </div>
+        </div>
+
+        <button id="customer-callout" class="customer-callout hidden">
+          <span class="pulse-dot"></span>
+          <span id="customer-callout-text">Customer Waiting!</span>
+        </button>
       </div>
     </div>
-
-    <!-- Floating Customer Arrival Callout -->
-    <button id="customer-callout" class="customer-callout hidden">
-      <span class="pulse-dot"></span>
-      <span id="customer-callout-text">Customer Waiting!</span>
-    </button>
 
     <!-- Touch Virtual Joystick -->
     <div id="joystick-zone" class="joystick-zone" aria-label="Movement Joystick">
