@@ -8,7 +8,7 @@ import {
   createGrassTexture, createNameplateTexture, createSidewalkTexture,
   createSignTexture, createSkyDomeTexture,
 } from "./textures.js";
-import { animateRealisticCharacter, createRealisticCharacter } from "./characters.js";
+import { animateRealisticCharacter, createRealisticCharacter, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
 
 class BusinessCity3D {
   constructor(container) {
@@ -519,9 +519,12 @@ class BusinessCity3D {
     });
     this.playerMesh.position.copy(pos);
     this.scene.add(this.playerMesh);
+    if (this.playerMesh.userData?.spriteSet) triggerCharacterGreeting(this.playerMesh, 2.0);
   }
 
   updateAvatar(cfg) { this._buildPlayerAvatar(cfg); }
+
+  greetPlayer() { triggerCharacterGreeting(this.playerMesh, 2.2); }
 
   updateShopSign(name, sub = "EMPIRE HQ") {
     this.activeShopName = name || this.activeShopName || "MY SHOP";
@@ -534,6 +537,7 @@ class BusinessCity3D {
     if (!market) return;
     this.activeMarketName = market.shortName || "EMPIRE HQ";
     this.updateShopSign(this.activeShopName || "WONDER TOY SHOP", `${market.shortName} • ${market.city}`);
+    triggerCharacterGreeting(this.playerMesh, 2.2);
     // Subtle authentic lighting mood per Indian market district inside the real 3D open world!
     if (market.id === "zaveri_bazaar") {
       this.sun.color.set(0xffe082); this.scene.fog.color.set(0xfff1c9);
@@ -606,12 +610,13 @@ class BusinessCity3D {
     });
   }
 
-  spawnCustomerVisual(shirtColor = "#3b82f6", imgUrl = "./assets/art/char_tech_entrepreneur.jpg") {
+  spawnCustomerVisual(shirtColor = "#3b82f6", imgUrl = "./assets/art/char_tech_entrepreneur.jpg", avatarId = null) {
     if (this.customerMesh) this.scene.remove(this.customerMesh);
     this.customerMesh = createRealisticCharacter({
       shirt: shirtColor,
       accent: shirtColor,
       img: imgUrl,
+      avatarId,
     });
     this.customerMesh.position.set(5.5, 0, 5.2);
     const ring = new THREE.Mesh(
@@ -622,6 +627,7 @@ class BusinessCity3D {
     this.customerMesh.add(ring);
     this.scene.add(this.customerMesh);
     this.customerState = "walking_in";
+    triggerCharacterGreeting(this.playerMesh, 2.0);
   }
 
   enterTalkCamera() {
@@ -629,12 +635,14 @@ class BusinessCity3D {
     this.drivingMode = false;
     if (this.playerMesh) {
       this.playerMesh.visible = true;
-      this.playerMesh.position.set(-0.9, 0, 0.4);
+      this.playerMesh.position.set(-1.15, 0, 0.5);
       this.playerMesh.rotation.y = Math.PI * 0.62;
+      setCharacterFacing(this.playerMesh, false);
     }
     if (this.customerMesh) {
-      this.customerMesh.position.set(0.9, 0, -0.35);
+      this.customerMesh.position.set(1.15, 0, -0.35);
       this.customerMesh.rotation.y = -Math.PI * 0.35;
+      setCharacterFacing(this.customerMesh, true);
       this.customerState = "waiting";
     }
   }
@@ -818,6 +826,7 @@ class BusinessCity3D {
         actor.position.x = Math.max(-36, Math.min(36, actor.position.x + (dx / len) * speed * dt));
         actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z + (dz / len) * speed * dt));
         actor.rotation.y = this.drivingMode ? Math.atan2(-dz, dx) : Math.atan2(dx, dz);
+        if (!this.drivingMode && Math.abs(dx) > 0.1) setCharacterFacing(this.playerMesh, dx < 0);
         speedRatio = 1;
       } else if (this.walkTarget && !this.drivingMode) {
         const diff = new THREE.Vector3().subVectors(this.walkTarget, actor.position);
@@ -881,8 +890,8 @@ class BusinessCity3D {
       this.camera.lookAt(0, 2.2, -3.2);
     } else if (this.talkMode && this.customerMesh) {
       // Cinematic GTA / Car-Sale over-the-shoulder view looking right at the talking customer!
-      const camPos = new THREE.Vector3(-2.3, 2.1, 3.2);
-      const lookAt = new THREE.Vector3(0.65, 1.48, -0.25);
+      const camPos = new THREE.Vector3(-2.6, 2.05, 4.1);
+      const lookAt = new THREE.Vector3(0.2, 1.38, -0.15);
       this.camera.position.lerp(camPos, 0.1);
       this.camera.lookAt(lookAt);
     } else {

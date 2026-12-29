@@ -29,7 +29,7 @@
   function defaultMeta() {
     return {
       trophies: 0, dailySales: 0, dailyClaimed: false, highestStage: 1, giftedRewards: [],
-      avatarId: "finance_wizard", activeMarketId: "crawford_market",
+      avatarId: "young_ceo", activeMarketId: "crawford_market",
       ownedMarkets: ["crawford_market"],
     };
   }
@@ -55,7 +55,7 @@
     wizardDraft: {
       consent: true, guardian_name: "Parent", parent_pin: "1234",
       language_code: "en", age_band: "8-10", display_name: "Aarav",
-      shop_name: "Empire Bazaar", avatarId: "finance_wizard", marketId: "crawford_market",
+      shop_name: "Empire Bazaar", avatarId: "young_ceo", marketId: "crawford_market",
     },
     timeMode: 0, rainOn: false, driving: false,
   };
@@ -601,7 +601,7 @@
       state.negRound = 1;
       state.customerFinalized = false;
       state.lastCaption = state.activeCustomer.greeting;
-      if (getScene()) getScene().spawnCustomerVisual(av.accent, av.img);
+      if (getScene()) getScene().spawnCustomerVisual(av.accent, av.img, av.id);
       $("customer-callout-text").textContent = `${av.name.split(" ")[0]} wants ${cust.product_icon} ${cust.product_name}`;
       $("customer-callout").classList.remove("hidden");
     } catch (_) {}
@@ -664,8 +664,8 @@
 
   function speakWithPortrait(text, pitch = 1, rate = 1) {
     VOICE.speak(text, I18N.getLocale(), pitch, rate, {
-      onStart: () => { $("talk-wave").classList.add("speaking"); if (getScene()) getScene().setCustomerTalking(true); },
-      onEnd: () => { $("talk-wave").classList.remove("speaking"); if (getScene()) getScene().setCustomerTalking(false); },
+      onStart: () => { $("talk-wave").classList.add("speaking"); if (getScene()) { getScene().setCustomerTalking(true); } },
+      onEnd: () => { $("talk-wave").classList.remove("speaking"); if (getScene()) { getScene().setCustomerTalking(false); } },
     });
   }
 
