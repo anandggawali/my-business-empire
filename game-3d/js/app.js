@@ -9,7 +9,7 @@
   const VOICE = window.MBE_VOICE;
   const DATA = window.MBE_WORLD_DATA;
   const MP = window.MBE_MULTIPLAYER;
-  const WORLD = window.MBE_WORLD;
+  const getScene = () => window.MBE_SCENE;
 
   const META_KEY = "mbe_meta_v3";
   const STAGES = [
@@ -173,16 +173,16 @@
     VOICE.setEnabled(settings.voice_enabled);
     AUDIO.setVolumes(settings.sound_volume, settings.music_volume);
 
-    WORLD.setMarket(state.meta.activeMarketId);
-    WORLD.updatePlayer({
-      avatarId: state.meta.avatarId,
-      name: player.display_name,
-      shopName: business.name,
-      color: av.accent,
-      stage,
-      trophies: state.meta.trophies || 0,
-      hasCar: canDrive,
-    });
+    const sc = getScene();
+    if (sc) {
+      sc.updateAvatar({ img: av.img, accent: av.accent, shirt: av.accent, avatarId: av.id });
+      sc.applyMarketTheme(mkt);
+      sc.updateShopSign(business.name, `${mkt.shortName} • ${mkt.city}`);
+      sc.setOwnedRewards(owned);
+      sc.setStage(stage);
+      sc.setKingTrophyVisible((state.meta.trophies || 0) > 0);
+      sc.setQuality(settings.graphics_quality || "medium");
+    }
     updateDailyAndRankHUD();
     pushMP();
     applyStaticTranslations();
@@ -217,12 +217,16 @@
 
   // ---------- Startup ----------
   async function boot() {
-    WORLD.init($("scene-container"));
-    WORLD.setCallbacks({
-      onPlot: (route) => { AUDIO.playPop(); handleRoute(route); },
-      onCustomer: (avatarObj) => { AUDIO.playPop(); openTalkMode(true, avatarObj); },
-      onMove: (x, y, dir) => pushMP(x, y, dir),
-    });
+    // Wait for ES module 3D scene to mount and hook clicks/sync
+    const hookScene = setInterval(() => {
+      const sc = getScene();
+      if (sc) {
+        sc.onBuildingClick = (route) => { AUDIO.playPop(); handleRoute(route); };
+        sc.onMoveSync = (x, z, rot) => pushMP(x, z, rot);
+        if (state.game) updateHUD();
+        clearInterval(hookScene);
+      }
+    }, 150);
 
     try { const h = await api("/health"); state.aiMode = h.ai_mode || "mock_dev"; }
     catch (_) { useLocalBackend = true; }
@@ -232,7 +236,8 @@
       callback: ({ mode, leaderboard }) => {
         state.mpMode = mode; state.leaderboard = leaderboard;
         updateDailyAndRankHUD();
-        WORLD.updateLeaderboard(leaderboard);
+        const sc = getScene();
+        if (sc) sc.updateLeaderboardVisuals(leaderboard);
       },
     });
 
@@ -259,9 +264,11 @@
     $("hud-trophy-pill").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
 
     $("btn-drive-toggle").addEventListener("click", () => {
-      state.driving = WORLD.setDriving(!state.driving);
+      const sc = getScene();
+      if (!sc) return;
+      state.driving = sc.setDriving(!state.driving);
       $("btn-drive-toggle").textContent = state.driving ? "🚶 Walk" : "🚗 Drive";
-      toast(state.driving ? "Cruising in your Sports Car!" : "Walking on the plaza.", "good");
+      toast(state.driving ? "Driving your 3D Sports Car! Use WASD / Joystick!" : "Walking on foot.", "good");
     });
 
     $("hud-lang-select").addEventListener("change", async (e) => {
@@ -275,12 +282,12 @@
     $("btn-time-toggle").addEventListener("click", () => {
       state.timeMode = (state.timeMode + 1) % 3;
       $("btn-time-toggle").textContent = ["☀️", "🌅", "🌙"][state.timeMode];
-      WORLD.applyTimeMode(state.timeMode); AUDIO.playPop();
+      if (getScene()) getScene().applyTimeMode(state.timeMode); AUDIO.playPop();
     });
     $("btn-weather-toggle").addEventListener("click", () => {
       state.rainOn = !state.rainOn;
       $("btn-weather-toggle").textContent = state.rainOn ? "🌧️" : "🌦️";
-      WORLD.setRain(state.rainOn); AUDIO.playPop();
+      if (getScene()) getScene().setRain(state.rainOn); AUDIO.playPop();
     });
     $("customer-callout").addEventListener("click", () => openTalkMode(false));
 
@@ -347,11 +354,11 @@
       const d = Math.hypot(dx, dy);
       if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
       knob.style.transform = `translate(${dx}px,${dy}px)`;
-      WORLD.setJoystick(dx / maxR, dy / maxR);
+      if (getScene()) getScene().setJoystick(dx / maxR, dy / maxR);
     }
     zone.addEventListener("pointerdown", (e) => { active = true; zone.setPointerCapture(e.pointerId); upd(e.clientX, e.clientY); });
     zone.addEventListener("pointermove", (e) => { if (active) upd(e.clientX, e.clientY); });
-    zone.addEventListener("pointerup", () => { active = false; knob.style.transform = "translate(0,0)"; WORLD.setJoystick(0, 0); });
+    zone.addEventListener("pointerup", () => { active = false; knob.style.transform = "translate(0,0)"; if (getScene()) getScene().setJoystick(0, 0); });
   }
 
   // ---------- 4-Step Onboarding (Consent -> Language -> Pick REAL Character -> Pick Market on Map!) ----------
@@ -487,7 +494,7 @@
     $("splash-screen").classList.add("hidden");
     $("onboarding-screen").classList.add("hidden");
     $("game-hud").classList.remove("hidden");
-    WORLD.setActive(true);
+    if (getScene()) getScene().setOrbitMode(false);
     const av = DATA.getAvatar(state.meta.avatarId);
     MP.joinRoom("EMPIRE", {
       id: state.playerId, name: state.game.player.display_name, shop_name: state.game.business.name,
@@ -548,7 +555,7 @@
       const id = b.dataset.mnav;
       if (state.meta.ownedMarkets.includes(id)) {
         state.meta.activeMarketId = id; saveMeta();
-        WORLD.setMarket(id); updateHUD(); closePanel();
+        if (getScene()) getScene().applyMarketTheme(DATA.getMarket(id)); updateHUD(); closePanel();
         toast(`Arrived at ${DATA.getMarket(id).shortName}!`, "good");
       } else {
         const m = DATA.getMarket(id);
@@ -558,7 +565,7 @@
 
     document.querySelectorAll("[data-travel]").forEach((b) => b.addEventListener("click", () => {
       state.meta.activeMarketId = b.dataset.travel; saveMeta();
-      WORLD.setMarket(b.dataset.travel); updateHUD(); closePanel();
+      if (getScene()) getScene().applyMarketTheme(DATA.getMarket(b.dataset.travel)); updateHUD(); closePanel();
       toast(`Welcome to ${DATA.getMarket(b.dataset.travel).shortName}!`, "good");
     }));
 
@@ -594,6 +601,7 @@
       state.negRound = 1;
       state.customerFinalized = false;
       state.lastCaption = state.activeCustomer.greeting;
+      if (getScene()) getScene().spawnCustomerVisual(av.accent, av.img);
       $("customer-callout-text").textContent = `${av.name.split(" ")[0]} wants ${cust.product_icon} ${cust.product_name}`;
       $("customer-callout").classList.remove("hidden");
     } catch (_) {}
@@ -623,12 +631,9 @@
     $("customer-callout").classList.add("hidden");
     $("game-hud").classList.add("hidden");
     $("talk-overlay").classList.remove("hidden");
+    if (getScene()) getScene().enterTalkCamera();
 
     $("talk-avatar-thumb").src = c.avatar.img;
-    $("talk-player-img").src = myAv.img;
-    $("talk-player-badge").textContent = state.game.player.display_name;
-    $("talk-cust-img").src = c.avatar.img;
-    $("talk-cust-badge").textContent = `${c.name} (${c.avatar.name.split(" ")[0]})`;
 
     $("talk-name").textContent = `${c.name} — ${c.personality_name}`;
     $("talk-sub-meta").textContent = `${DATA.getMarket(state.meta.activeMarketId).shortName} • Wants ${c.quantity}x ${c.product_icon} ${c.product_name}`;
@@ -659,8 +664,8 @@
 
   function speakWithPortrait(text, pitch = 1, rate = 1) {
     VOICE.speak(text, I18N.getLocale(), pitch, rate, {
-      onStart: () => { $("talk-wave").classList.add("speaking"); $("talk-cust-card").classList.add("speaking"); },
-      onEnd: () => { $("talk-wave").classList.remove("speaking"); $("talk-cust-card").classList.remove("speaking"); },
+      onStart: () => { $("talk-wave").classList.add("speaking"); if (getScene()) getScene().setCustomerTalking(true); },
+      onEnd: () => { $("talk-wave").classList.remove("speaking"); if (getScene()) getScene().setCustomerTalking(false); },
     });
   }
 
@@ -668,14 +673,12 @@
     VOICE.stopAll();
     $("talk-overlay").classList.add("hidden");
     $("game-hud").classList.remove("hidden");
-    $("talk-cust-card").classList.remove("speaking");
+    if (getScene()) getScene().exitTalkCamera();
   }
 
   async function sendTalkTurn(message, explicitOffer) {
     const c = state.activeCustomer;
     if (!c || state.customerFinalized) return;
-    $("talk-player-card").classList.add("speaking");
-    setTimeout(() => $("talk-player-card").classList.remove("speaking"), 700);
     try {
       const res = await api("/customers/chat", {
         method: "POST",
@@ -721,7 +724,7 @@
       const rev = Number(res.revenue), netProf = Number(res.net_profit);
       state.meta.dailySales = (state.meta.dailySales || 0) + rev;
       saveMeta();
-      if (netProf >= 0) { AUDIO.playCashRegister(); WORLD.celebrateSale(`+${fmt(rev)}`); toast(`Deal closed! Profit +${fmt(netProf)}`, "good"); }
+      if (netProf >= 0) { AUDIO.playCashRegister(); if (getScene()) getScene().celebrateCustomer(); toast(`Deal closed! Profit +${fmt(netProf)}`, "good"); }
       else { AUDIO.playSad(); toast(`Sold at a LOSS: ${fmt(netProf)}`, "bad"); }
       await refreshState();
       const ch = getTodayChallenge();

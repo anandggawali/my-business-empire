@@ -1,4 +1,4 @@
-// Realistic Open-World 3D City for MY BUSINESS EMPIRE
+﻿// Realistic Open-World 3D City for MY BUSINESS EMPIRE
 // Features procedural PBR textures, sculpted talking characters (lip-sync + gestures!),
 // 4 competing shops, Car Showroom, driveable sports car, Stage 1-5 shop expansions,
 // Golden Trophy Pedestal, GTA-style cinematic negotiation camera, Day/Night & Monsoon Rain!
@@ -165,7 +165,7 @@ class BusinessCity3D {
     rival1.userData = { panel: "compete" };
     this.scene.add(rival1);
     this.interactables.push(rival1);
-    this._spawnRivalNPC("rival_vikram", "Vikram", "#2563eb", "#1e3a8a", -10.8, -0.4);
+    this._spawnRivalNPC("rival_vikram", "Vikram", "#2563eb", "#1e3a8a", -10.8, -0.4, 0, "./assets/art/char_realestate_tycoon.jpg");
 
     // === 3. RIVAL SHOP 2: MEERA'S FUN MART (EAST) ===
     const rival2 = this._buildCompetitorShop("FUN MART", "Meera • Rival #2", "#047857", "#10b981", "#d1fae5");
@@ -173,7 +173,7 @@ class BusinessCity3D {
     rival2.userData = { panel: "compete" };
     this.scene.add(rival2);
     this.interactables.push(rival2);
-    this._spawnRivalNPC("rival_meera", "Meera", "#10b981", "#065f46", 10.8, -0.4);
+    this._spawnRivalNPC("rival_meera", "Meera", "#10b981", "#065f46", 10.8, -0.4, 0, "./assets/art/char_marketing_director.jpg");
 
     // === 4. RIVAL SHOP 3: KABIR'S MEGA TOYS (SOUTH-WEST) ===
     const rival3 = this._buildCompetitorShop("MEGA TOYS", "Kabir • Rival #3", "#6d28d9", "#9333ea", "#ede9fe");
@@ -182,7 +182,7 @@ class BusinessCity3D {
     rival3.userData = { panel: "compete" };
     this.scene.add(rival3);
     this.interactables.push(rival3);
-    this._spawnRivalNPC("rival_kabir", "Kabir", "#9333ea", "#581c87", -11.5, 16.0, Math.PI);
+    this._spawnRivalNPC("rival_kabir", "Kabir", "#9333ea", "#581c87", -11.5, 16.0, Math.PI, "./assets/art/char_stock_analyst.jpg");
 
     // === 5. CITY MOTORS CAR SHOWROOM (SOUTH-EAST) ===
     const showroom = this._buildCarShowroom();
@@ -497,14 +497,14 @@ class BusinessCity3D {
     this.nightLights.push({ light, bulbMat });
   }
 
-  _spawnRivalNPC(id, name, shirt, jacket, x, z, rot = 0) {
-    const npc = createRealisticCharacter({ shirt, jacket, skin: "#e0ac69", hair: "#1f1612", accessory: "glasses" });
+  _spawnRivalNPC(id, name, shirt, jacket, x, z, rot = 0, imgUrl = "./assets/art/char_fashion_designer.jpg") {
+    const npc = createRealisticCharacter({ shirt, jacket, img: imgUrl, accent: shirt });
     npc.position.set(x, 0, z); npc.rotation.y = rot;
     this.scene.add(npc);
     this.rivalMeshes[id] = npc;
 
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: createNameplateTexture(name, "₹0 today", false, shirt), transparent: true }));
-    spr.scale.set(3.2, 0.94, 1); spr.position.set(x, 2.75, z);
+    spr.scale.set(3.2, 0.94, 1); spr.position.set(x, 2.95, z);
     this.scene.add(spr);
     this.rivalLabels[id] = spr;
   }
@@ -512,17 +512,40 @@ class BusinessCity3D {
   _buildPlayerAvatar(cfg) {
     const pos = this.playerMesh ? this.playerMesh.position.clone() : new THREE.Vector3(0, 0, 2.1);
     if (this.playerMesh) this.scene.remove(this.playerMesh);
-    this.playerMesh = createRealisticCharacter({ ...cfg, jacket: cfg.jacket || "#1e293b" });
+    this.playerMesh = createRealisticCharacter({
+      ...cfg,
+      accent: cfg.accent || cfg.shirt || "#fbbf24",
+      img: cfg.img || (cfg.avatarId && window.MBE_WORLD_DATA ? window.MBE_WORLD_DATA.getAvatar(cfg.avatarId).img : "./assets/art/char_finance_wizard.jpg"),
+    });
     this.playerMesh.position.copy(pos);
     this.scene.add(this.playerMesh);
   }
 
   updateAvatar(cfg) { this._buildPlayerAvatar(cfg); }
 
-  updateShopSign(name) {
+  updateShopSign(name, sub = "EMPIRE HQ") {
+    this.activeShopName = name || this.activeShopName || "MY SHOP";
     if (!this.shopSigns[0]) return;
-    this.shopSigns[0].material.map = createSignTexture((name || "MY SHOP").toUpperCase(), "EMPIRE HQ", "#0f172a", "#fff", "#fbbf24");
+    this.shopSigns[0].material.map = createSignTexture(this.activeShopName.toUpperCase(), sub.toUpperCase(), "#0f172a", "#fff", "#fbbf24");
     this.shopSigns[0].material.needsUpdate = true;
+  }
+
+  applyMarketTheme(market) {
+    if (!market) return;
+    this.activeMarketName = market.shortName || "EMPIRE HQ";
+    this.updateShopSign(this.activeShopName || "WONDER TOY SHOP", `${market.shortName} • ${market.city}`);
+    // Subtle authentic lighting mood per Indian market district inside the real 3D open world!
+    if (market.id === "zaveri_bazaar") {
+      this.sun.color.set(0xffe082); this.scene.fog.color.set(0xfff1c9);
+    } else if (market.id === "chandni_chowk") {
+      this.sun.color.set(0xffc994); this.scene.fog.color.set(0xffe2c2);
+    } else if (market.id === "dalal_street") {
+      this.sun.color.set(0xd9f99d); this.scene.fog.color.set(0xcbe8e0);
+    } else if (market.id === "bkc_promenade") {
+      this.sun.color.set(0xe0f2fe); this.scene.fog.color.set(0xa5d8ff);
+    } else {
+      this.sun.color.set(0xfff4d6); this.scene.fog.color.set(0x9dd8ff);
+    }
   }
 
   setStage(stage = 1) {
@@ -583,18 +606,16 @@ class BusinessCity3D {
     });
   }
 
-  spawnCustomerVisual(shirtColor = "#3b82f6", hairStyle = "short") {
+  spawnCustomerVisual(shirtColor = "#3b82f6", imgUrl = "./assets/art/char_tech_entrepreneur.jpg") {
     if (this.customerMesh) this.scene.remove(this.customerMesh);
-    const tones = ["#f2c9a0", "#e0ac69", "#c68642", "#d8a47f"];
     this.customerMesh = createRealisticCharacter({
       shirt: shirtColor,
-      skin: tones[Math.floor(Math.random() * tones.length)],
-      hair: "#1f1612",
-      hairStyle: Math.random() > 0.55 ? "ponytail" : hairStyle,
+      accent: shirtColor,
+      img: imgUrl,
     });
     this.customerMesh.position.set(5.5, 0, 5.2);
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.58, 0.78, 28),
+      new THREE.RingGeometry(0.75, 0.95, 28),
       new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;

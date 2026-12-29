@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MY BUSINESS EMPIRE — Living Open-World Indian Markets</title>
-  <link rel="stylesheet" href="./css/game.css?v=3.1" />
+  <title>MY BUSINESS EMPIRE — Real 3D Open-World Business Game</title>
+  <link rel="stylesheet" href="./css/game.css?v=3.2" />
 </head>
 <body>
   <!-- Living 2.5D Open-World Market Plaza (Uses REAL Character & Market Artworks!) -->
@@ -127,17 +127,8 @@
       </div>
     </div>
 
-    <!-- Real Full-Size Character Portraits Facing Each Other Over the Live Plaza! -->
-    <div class="talk-portraits">
-      <div class="talk-portrait left" id="talk-player-card">
-        <img id="talk-player-img" src="./assets/art/char_finance_wizard.jpg" alt="You" />
-        <span class="portrait-badge" id="talk-player-badge">You</span>
-      </div>
-      <div class="talk-portrait right" id="talk-cust-card">
-        <img id="talk-cust-img" src="./assets/art/char_marketing_director.jpg" alt="Customer" />
-        <span class="portrait-badge cust" id="talk-cust-badge">Customer</span>
-      </div>
-    </div>
+    <!-- Transparent open-world frame during GTA-style 3D talking camera (shows real 3D characters behind!) -->
+    <div class="talk-portraits-spacer"></div>
 
     <div class="talk-bottom-deck">
       <div class="subtitle-box">
@@ -187,15 +178,15 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Scripts (100% relative paths + cache-busting query — works seamlessly on GitHub Pages AND FastAPI!) -->
-  <script src="./js/config.js?v=3.1"></script>
-  <script src="./js/i18n.js?v=3.1"></script>
-  <script src="./js/audio.js?v=3.1"></script>
-  <script src="./js/voice.js?v=3.1"></script>
-  <script src="./js/markets.js?v=3.1"></script>
-  <script src="./js/multiplayer.js?v=3.1"></script>
-  <script src="./js/local-backend.js?v=3.1"></script>
-  <script src="./js/world2d.js?v=3.1"></script>
-  <script src="./js/app.js?v=3.1"></script>
+  <!-- Scripts (REAL 3D Three.js Open-World City + 7 Real Character Artworks + 6 Indian Markets!) -->
+  <script src="./js/config.js?v=3.2"></script>
+  <script src="./js/i18n.js?v=3.2"></script>
+  <script src="./js/audio.js?v=3.2"></script>
+  <script src="./js/voice.js?v=3.2"></script>
+  <script src="./js/markets.js?v=3.2"></script>
+  <script src="./js/multiplayer.js?v=3.2"></script>
+  <script src="./js/local-backend.js?v=3.2"></script>
+  <script type="module" src="./js/scene3d.js?v=3.2"></script>
+  <script src="./js/app.js?v=3.2"></script>
 </body>
 </html>

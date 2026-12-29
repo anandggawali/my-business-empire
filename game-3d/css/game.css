@@ -406,6 +406,7 @@ html, body {
 @keyframes rippleOut { from { opacity: 1; transform: translate(-50%, -50%) scale(0.5); } to { opacity: 0; transform: translate(-50%, -50%) scale(2.2); } }
 
 /* Face-to-Face Real Character Portraits in Talking Overlay */
+.talk-portraits-spacer { flex: 1; pointer-events: none; }
 .spk-thumb { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; object-position: top; border: 2px solid #fbbf24; }
 .talk-portraits {
   flex: 1; display: flex; justify-content: space-between; align-items: flex-end;
