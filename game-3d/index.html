@@ -4,20 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>MY BUSINESS EMPIRE — Realistic 3D Open-World Business Game</title>
+  <title>MY BUSINESS EMPIRE — Living Open-World Indian Markets</title>
   <link rel="stylesheet" href="./css/game.css" />
 </head>
 <body>
-  <!-- Live Realistic 3D Open-World Canvas -->
+  <!-- Living 2.5D Open-World Market Plaza (Uses REAL Character & Market Artworks!) -->
   <div id="scene-container"></div>
 
   <!-- Splash Screen -->
   <div id="splash-screen" class="overlay-screen">
     <div class="splash-card glass-card">
-      <div class="brand-badge">3D OPEN-WORLD • 4-PLAYER COMPETITION</div>
+      <div class="brand-badge">OPEN-WORLD INDIAN MARKETS • 4-PLAYER</div>
+      <div class="splash-heroes">
+        <img src="./assets/art/char_finance_wizard.jpg" alt="Finance Wizard" />
+        <img src="./assets/art/char_young_ceo.jpg" alt="Young CEO" />
+        <img src="./assets/art/char_realestate_tycoon.jpg" alt="Real Estate Tycoon" />
+        <img src="./assets/art/char_tech_entrepreneur.jpg" alt="Tech Entrepreneur" />
+      </div>
       <h1 class="splash-title">MY BUSINESS<br/><span>EMPIRE</span></h1>
       <p class="splash-tagline">Start Small. Think Smart. Build Big.</p>
-      <p class="splash-philosophy">"Don't just play to become rich. Play to learn how to build something valuable."</p>
       <div class="splash-lang-row" id="splash-lang-row">
         <button class="lang-pill active" data-lang="en">English</button>
         <button class="lang-pill" data-lang="hi">हिन्दी</button>
@@ -31,7 +36,7 @@
     </div>
   </div>
 
-  <!-- Onboarding Wizard -->
+  <!-- Onboarding Wizard (Consent -> Language -> Pick REAL Character -> Pick Market on Map!) -->
   <div id="onboarding-screen" class="overlay-screen hidden">
     <div class="modal-card wizard-card">
       <div class="wizard-steps" id="wizard-dots"></div>
@@ -43,16 +48,16 @@
     </div>
   </div>
 
-  <!-- Main Open-World HUD (Landscape + Portrait Optimized) -->
+  <!-- Main Open-World HUD (Landscape + Portrait Zero-Overlap Flex Stack) -->
   <div id="game-hud" class="hidden">
     <div class="hud-top-stack">
       <header class="hud-top">
         <div class="hud-stats">
           <div class="stat-pill cash"><span class="stat-lbl" data-i18n="cash">Cash</span><strong id="hud-cash">₹5,000</strong></div>
-          <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">Net Worth</span><strong id="hud-nw">₹5,000</strong></div>
+          <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">NW</span><strong id="hud-nw">₹5,000</strong></div>
           <div class="stat-pill rep"><strong id="hud-rep">★ 65</strong></div>
           <div class="stat-pill trophy" id="hud-trophy-pill" title="Business King Trophies">🏆 <strong id="hud-trophies">0</strong></div>
-          <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-day">D1</span></div>
+          <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-market-chip">Crawford</span></div>
         </div>
         <div class="hud-right">
           <button id="btn-drive-toggle" class="icon-btn drive-btn hidden" title="Drive Sports Car">🚗 Drive</button>
@@ -76,7 +81,7 @@
           </div>
           <div class="prog-bar mini"><div id="daily-prog-fill" class="prog-fill orange" style="width:0%"></div></div>
           <div class="daily-foot">
-            <span id="daily-prize-lbl">🎁 Gift: 🚗 Sports Car + ₹1,000</span>
+            <span id="daily-prize-lbl">🎁 🏎️ Sports Car + ₹1,000</span>
             <span id="rank-mini-badge" class="rank-chip">#2</span>
           </div>
         </div>
@@ -93,26 +98,26 @@
       <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
-    <!-- Bottom Action Dock -->
+    <!-- Bottom Navigation Dock -->
     <nav class="hud-dock">
       <button class="dock-btn accent" data-panel="customer"><span class="dock-ico">🗣️</span><span data-i18n="serve_customer">Talk</span></button>
+      <button class="dock-btn" data-panel="map"><span class="dock-ico">🗺️</span><span>Map</span></button>
       <button class="dock-btn" data-panel="compete"><span class="dock-ico">🏆</span><span>Compete</span></button>
-      <button class="dock-btn" data-panel="stages"><span class="dock-ico">🏗️</span><span>Stages</span></button>
-      <button class="dock-btn" data-panel="suppliers"><span class="dock-ico">🚚</span><span data-i18n="suppliers">Suppliers</span></button>
-      <button class="dock-btn" data-panel="shop"><span class="dock-ico">🧸</span><span data-i18n="shop_prices">Shop</span></button>
-      <button class="dock-btn" data-panel="finances"><span class="dock-ico">📊</span><span data-i18n="finances">P&L</span></button>
-      <button class="dock-btn" data-panel="more"><span class="dock-ico">✨</span><span data-i18n="more">More</span></button>
+      <button class="dock-btn" data-panel="suppliers"><span class="dock-ico">🚚</span><span data-i18n="suppliers">Stock</span></button>
+      <button class="dock-btn" data-panel="shop"><span class="dock-ico">🏪</span><span data-i18n="shop_prices">Shop</span></button>
+      <button class="dock-btn" data-panel="finances"><span class="dock-ico">📊</span><span>P&amp;L</span></button>
+      <button class="dock-btn" data-panel="more"><span class="dock-ico">✨</span><span>More</span></button>
     </nav>
   </div>
 
-  <!-- GTA / Car-Sale Style Cinematic In-World Talking Overlay (NO giant white box covering 3D!) -->
+  <!-- Face-to-Face Real-Character Talking Negotiation Overlay -->
   <div id="talk-overlay" class="talk-overlay hidden">
     <div class="talk-top-bar">
       <div class="speaker-pill">
-        <span id="talk-avatar-icon" class="spk-ico">🧑</span>
+        <img id="talk-avatar-thumb" class="spk-thumb" src="./assets/art/char_young_ceo.jpg" alt="Customer" />
         <div>
           <strong id="talk-name">Aarav</strong>
-          <div id="talk-sub-meta" class="spk-meta">Bargainer • Wants 1x RC Car</div>
+          <div id="talk-sub-meta" class="spk-meta">Bargainer • Wants 1x Toy</div>
         </div>
       </div>
       <div class="talk-right-meta">
@@ -122,31 +127,40 @@
       </div>
     </div>
 
+    <!-- Real Full-Size Character Portraits Facing Each Other Over the Live Plaza! -->
+    <div class="talk-portraits">
+      <div class="talk-portrait left" id="talk-player-card">
+        <img id="talk-player-img" src="./assets/art/char_finance_wizard.jpg" alt="You" />
+        <span class="portrait-badge" id="talk-player-badge">You</span>
+      </div>
+      <div class="talk-portrait right" id="talk-cust-card">
+        <img id="talk-cust-img" src="./assets/art/char_marketing_director.jpg" alt="Customer" />
+        <span class="portrait-badge cust" id="talk-cust-badge">Customer</span>
+      </div>
+    </div>
+
     <div class="talk-bottom-deck">
       <div class="subtitle-box">
         <span id="talk-wave" class="voice-wave"><span></span><span></span><span></span></span>
-        <p id="talk-caption">"Hello! I want this toy — what's your best price?"</p>
+        <p id="talk-caption">"Hello! What's your best price?"</p>
       </div>
       <div id="talk-tip-line" class="talk-tip"></div>
-
       <div class="talk-quick-row" id="talk-quick-row"></div>
-
       <div class="talk-controls">
         <button id="talk-mic-btn" class="mic-btn">🎤 Speak</button>
         <input id="talk-offer-input" type="number" class="talk-num-input" placeholder="₹" min="1" />
-        <button id="talk-counter-btn" class="btn btn-primary btn-sm">Say Offer ₹</button>
+        <button id="talk-counter-btn" class="btn btn-primary btn-sm">Offer ₹</button>
         <button id="talk-accept-btn" class="btn btn-success btn-sm">🤝 Deal!</button>
         <button id="talk-type-toggle" class="btn btn-ghost btn-sm dark">⌨️</button>
       </div>
-
       <div id="talk-type-row" class="talk-type-row hidden">
-        <input id="talk-msg-input" class="talk-text-input" placeholder="Say something like '₹380 final price' or ask about quality" />
+        <input id="talk-msg-input" class="talk-text-input" placeholder="Type e.g. '₹380 final price' or ask about quality" />
         <button id="talk-send-btn" class="btn btn-secondary btn-sm">Send</button>
       </div>
     </div>
   </div>
 
-  <!-- Active Feature Modal -->
+  <!-- Feature Modals (Map, Compete, Stages, Suppliers, Shop, P&L, More) -->
   <div id="panel-overlay" class="overlay-screen hidden">
     <div class="modal-card panel-card">
       <div class="panel-header">
@@ -160,28 +174,28 @@
     </div>
   </div>
 
-  <!-- Celebration Ceremony Overlay (Daily Prize / Stage Up / Business King Trophy) -->
+  <!-- Celebration Ceremony Overlay -->
   <div id="celebration-overlay" class="overlay-screen hidden">
     <div class="modal-card celebration-card">
       <div id="celeb-emoji" class="celeb-emoji">🏆</div>
-      <h2 id="celeb-title">BUSINESS KING OF THE DAY!</h2>
+      <h2 id="celeb-title">BUSINESS KING!</h2>
       <p id="celeb-body" class="muted" style="font-size:14px;"></p>
       <div id="celeb-prize" class="celeb-prize-box"></div>
-      <button id="celeb-ok" class="btn btn-primary btn-lg" style="margin-top:16px;">Awesome! 🎉</button>
+      <button id="celeb-ok" class="btn btn-primary btn-lg" style="margin-top:14px;">Awesome! 🎉</button>
     </div>
   </div>
 
-  <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Relative paths work identically on FastAPI and GitHub Pages! -->
+  <!-- Scripts (100% relative paths — works seamlessly on GitHub Pages AND FastAPI!) -->
   <script src="./js/config.js"></script>
   <script src="./js/i18n.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/voice.js"></script>
+  <script src="./js/markets.js"></script>
   <script src="./js/multiplayer.js"></script>
   <script src="./js/local-backend.js"></script>
-  <script type="module" src="./js/scene3d.js"></script>
+  <script src="./js/world2d.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>
