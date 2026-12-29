@@ -83,6 +83,7 @@ window.MBE_LOCAL_BACKEND = (() => {
     { id: "rew_shop_sign", icon: "✨", reward_type: "productive", cost: 1200, level_required: 1, reputation_bonus: 7, name_en: "LED Glow Signboard", name_hi: "LED ग्लो बोर्ड", name_mr: "LED ग्लो बोर्ड" },
     { id: "rew_cool_outfit", icon: "🧥", reward_type: "luxury", cost: 900, level_required: 1, reputation_bonus: 2, name_en: "Entrepreneur Jacket", name_hi: "एंटरप्रेन्योर जैकेट", name_mr: "उद्योजक जॅकेट" },
     { id: "rew_pet_pup", icon: "🐶", reward_type: "luxury", cost: 1400, level_required: 1, reputation_bonus: 4, name_en: "Shop Mascot Puppy", name_hi: "दुकान का प्यारा पपी", name_mr: "दुकानाचा गोंडस पपी" },
+    { id: "rew_sports_car", icon: "🏎️", reward_type: "luxury", cost: 6500, level_required: 1, reputation_bonus: 12, name_en: "Red Turbo Sports Car", name_hi: "रेड स्पोर्ट्स कार", name_mr: "रेड स्पोर्ट्स कार" },
     { id: "rew_scooter", icon: "🛵", reward_type: "luxury", cost: 12000, level_required: 2, reputation_bonus: 5, name_en: "City Scooter", name_hi: "सिटी स्कूटर", name_mr: "सिटी स्कूटर" },
     { id: "rew_car", icon: "🚗", reward_type: "luxury", cost: 90000, level_required: 3, reputation_bonus: 8, name_en: "Family Car", name_hi: "फैमिली कार", name_mr: "फॅमिली कार" },
     { id: "rew_apartment", icon: "🏢", reward_type: "productive", cost: 450000, level_required: 4, reputation_bonus: 10, name_en: "Sunny Apartment", name_hi: "सनी अपार्टमेंट", name_mr: "सनी अपार्टमेंट" },

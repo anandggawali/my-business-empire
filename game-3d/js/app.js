@@ -1,72 +1,101 @@
-/* MY BUSINESS EMPIRE — Playable 3D Game Controller
- * Connects the live 3D city, voice engine, multilingual UI, and deterministic FastAPI backend.
- * Zero API secrets stored in client code.
+/* MY BUSINESS EMPIRE — Realistic Open-World Controller
+ * Features:
+ *  - GTA / Car-Sale style face-to-face talking negotiation with voice + lip-sync
+ *  - Landscape mobile fullscreen support + Driveable Sports Car mode
+ *  - 3–4 Player Competition (WebSocket online rooms / BroadcastChannel / smart AI rivals)
+ *  - Daily Sale Challenge with big prizes (Sports Car, Cash Bonus, Shop Wing!)
+ *  - Business King of the Day ceremony + 3D Golden Trophy Pedestal
+ *  - Open-World Stages (Stage 1 -> Stage 5 physical shop expansions!)
  */
 (() => {
   const { API_BASE, PLAYER_ID_KEY } = window.MBE_CONFIG;
   const I18N = window.MBE_I18N;
   const AUDIO = window.MBE_AUDIO;
   const VOICE = window.MBE_VOICE;
+  const MP = window.MBE_MULTIPLAYER;
+
+  const META_KEY = "mbe_meta_v2"; // persists trophies, dailySales, dailyClaimed, unlockedStage, gifts!
+  const STAGES = [
+    { stage: 1, targetNW: 5000, title: "Starter Toy Shop", icon: "🏪", unlock: "Main Toy Shop & AI Customers" },
+    { stage: 2, targetNW: 8000, title: "Extended Shop Wing", icon: "🏗️", unlock: "New East Wing appears in 3D!" },
+    { stage: 3, targetNW: 15000, title: "Sports Car Showroom", icon: "🏎️", unlock: "Driveable 3D Sports Car unlocked!" },
+    { stage: 4, targetNW: 30000, title: "Flagship 2-Story Store", icon: "🏬", unlock: "2nd Story Glass Floor built in 3D!" },
+    { stage: 5, targetNW: 60000, title: "Golden Tycoon HQ", icon: "👑", unlock: "Spinning Golden Empire Crown!" },
+  ];
+  const DAILY_GIFTS = [
+    { targetSales: 1200, prizeCash: 1000, giftId: "rew_sports_car", giftLabel: "🏎️ Sports Car + ₹1,000" },
+    { targetSales: 1800, prizeCash: 1500, giftId: "rew_display_shelf", giftLabel: "🗄️ Display Shelf + ₹1,500" },
+    { targetSales: 2500, prizeCash: 2000, giftId: "rew_shop_sign", giftLabel: "✨ LED Glow Sign + ₹2,000" },
+    { targetSales: 3200, prizeCash: 2500, giftId: "rew_bicycle", giftLabel: "🚲 Delivery Bike + ₹2,500" },
+  ];
+
+  function loadMeta() {
+    try {
+      return JSON.parse(localStorage.getItem(META_KEY) || "null") || {
+        trophies: 0, dailySales: 0, dailyDay: 1, dailyClaimed: false, highestStage: 1, giftedRewards: [],
+      };
+    } catch (_) {
+      return { trophies: 0, dailySales: 0, dailyDay: 1, dailyClaimed: false, highestStage: 1, giftedRewards: [] };
+    }
+  }
+  function saveMeta() { localStorage.setItem(META_KEY, JSON.stringify(state.meta)); }
 
   const state = {
     aiMode: "mock_dev",
     catalog: null,
     playerId: localStorage.getItem(PLAYER_ID_KEY) || null,
-    game: null, // full snapshot from /players/{id}/state
+    game: null,
+    meta: loadMeta(),
+    leaderboard: [],
+    mpMode: "rivals_ai",
     activeCustomer: null,
-    chatLog: [],
     negRound: 1,
     customerFinalized: false,
+    lastCaption: "",
     wizardStep: 0,
     wizardDraft: {
-      consent: true,
-      guardian_name: "Parent",
-      parent_pin: "1234",
-      language_code: "en",
-      age_band: "8-10",
-      display_name: "Aarav",
-      shop_name: "Wonder Toy Shop",
-      shirt: "#ff6b35",
-      hair: "#2d1b0e",
-      accessory: "cap",
-      tutorial_skipped: false,
+      consent: true, guardian_name: "Parent", parent_pin: "1234",
+      language_code: "en", age_band: "8-10", display_name: "Aarav",
+      shop_name: "Wonder Toy Shop", shirt: "#ff6b35", hair: "#1f1612", accessory: "cap", tutorial_skipped: false,
     },
     timeMode: 0,
     rainOn: false,
+    driving: false,
     parentUnlocked: false,
     pendingEvent: null,
   };
 
-  // ---------- Helpers ----------
+  let useLocalBackend = Boolean(window.MBE_CONFIG.IS_STATIC_HOST);
   const $ = (id) => document.getElementById(id);
   const fmt = (v) => I18N.formatINR(v);
   const t = (k) => I18N.t(k);
 
   function toast(msg, kind = "info") {
-    const c = $("toast-container");
     const el = document.createElement("div");
-    el.className = `toast ${kind}`;
-    el.textContent = msg;
-    c.appendChild(el);
+    el.className = `toast ${kind}`; el.textContent = msg;
+    $("toast-container").appendChild(el);
     setTimeout(() => el.remove(), 3400);
   }
 
-  let useLocalBackend = Boolean(window.MBE_CONFIG.IS_STATIC_HOST);
+  function showCelebration(emoji, title, body, prizeText) {
+    AUDIO.playLevelUp();
+    $("celeb-emoji").textContent = emoji;
+    $("celeb-title").textContent = title;
+    $("celeb-body").textContent = body;
+    $("celeb-prize").textContent = prizeText;
+    $("celebration-overlay").classList.remove("hidden");
+  }
 
   async function api(path, opts = {}) {
-    if (useLocalBackend && window.MBE_LOCAL_BACKEND) {
-      return window.MBE_LOCAL_BACKEND.handle(path, opts);
-    }
+    if (useLocalBackend && window.MBE_LOCAL_BACKEND) return window.MBE_LOCAL_BACKEND.handle(path, opts);
     try {
       const res = await fetch(`${API_BASE}${path}`, {
-        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
-        ...opts,
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) }, ...opts,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const detail = data.detail;
-        const msg = typeof detail === "object" && detail?.message ? detail.message : (detail || `HTTP ${res.status}`);
-        throw new Error(msg);
+        const d = data.detail;
+        throw new Error(typeof d === "object" && d?.message ? d.message : (d || `HTTP ${res.status}`));
       }
       return data;
     } catch (err) {
@@ -78,62 +107,111 @@
     }
   }
 
+  function getTodayChallenge() {
+    const day = state.game ? state.game.player.day_number : 1;
+    return DAILY_GIFTS[(day - 1) % DAILY_GIFTS.length];
+  }
+
+  function computeStage(netWorth) {
+    let cur = 1;
+    for (const s of STAGES) if (netWorth >= s.targetNW) cur = s.stage;
+    return Math.max(cur, state.meta.highestStage || 1);
+  }
+
+  function getAllOwnedRewards() {
+    const base = state.game?.owned_rewards || [];
+    return [...new Set([...base, ...(state.meta.giftedRewards || [])])];
+  }
+
   function applyStaticTranslations() {
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      el.textContent = t(el.getAttribute("data-i18n"));
-    });
-    const titleEl = document.querySelector(".splash-tagline");
-    if (titleEl) titleEl.textContent = t("app_tagline");
-    const philEl = document.querySelector(".splash-philosophy");
-    if (philEl) philEl.textContent = `"${t("core_philosophy")}"`;
-    const btnNew = $("btn-new-game");
-    if (btnNew) btnNew.textContent = t("start_new");
-    const btnCont = $("btn-continue-game");
-    if (btnCont) btnCont.textContent = t("continue_game");
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.getAttribute("data-i18n")); });
+    const tl = document.querySelector(".splash-tagline"); if (tl) tl.textContent = t("app_tagline");
+    const ph = document.querySelector(".splash-philosophy"); if (ph) ph.textContent = `"${t("core_philosophy")}"`;
+    const bn = $("btn-new-game"); if (bn) bn.textContent = t("start_new");
+    const bc = $("btn-continue-game"); if (bc) bc.textContent = t("continue_game");
     updateAiBadges();
   }
 
   function updateAiBadges() {
-    const label = state.aiMode === "live_llm" ? `🤖 ${t("ai_mode_live")}` : `🧪 ${t("ai_mode_mock")}`;
+    const label = state.aiMode === "live_llm" ? `🤖 ${t("ai_mode_live")}` : "🧪 Rule-Based AI";
     const cls = state.aiMode === "live_llm" ? "ai-badge-pill live" : "ai-badge-pill mock";
-    [$("splash-ai-status"), $("hud-ai-badge")].forEach((el) => {
-      if (!el) return;
-      el.textContent = label;
-      el.className = cls;
+    [$("splash-ai-status"), $("hud-ai-badge")].forEach((el) => { if (el) { el.textContent = label; el.className = cls; } });
+  }
+
+  function updateDailyAndRankHUD() {
+    if (!state.game) return;
+    const ch = getTodayChallenge();
+    const sales = state.meta.dailySales || 0;
+    const pct = Math.min(100, Math.round((sales / ch.targetSales) * 100));
+    $("daily-progress-txt").textContent = `${fmt(sales)} / ${fmt(ch.targetSales)}`;
+    $("daily-prog-fill").style.width = `${pct}%`;
+    $("daily-prize-lbl").textContent = state.meta.dailyClaimed ? "✅ Daily Gift Won!" : `🎁 ${ch.giftLabel}`;
+    const you = state.leaderboard.find((x) => x.isYou);
+    $("rank-mini-badge").textContent = you ? `${you.isKing ? "👑 " : ""}#${you.rank}` : "#1";
+  }
+
+  function pushMultiplayerState(x = 0, z = 2.1, rot = 0) {
+    if (!state.game) return;
+    const nw = Number(state.game.finance.net_worth || 5000);
+    MP.publishState({
+      id: state.playerId,
+      name: state.game.player.display_name,
+      shop_name: state.game.business.name,
+      color: state.game.player.avatar_config?.shirt || "#ff6b35",
+      x, z, rot,
+      daily_sales: state.meta.dailySales || 0,
+      net_worth: nw,
+      trophies: state.meta.trophies || 0,
+      stage: computeStage(nw),
     });
   }
 
   function updateHUD() {
     if (!state.game) return;
-    const { player, business, finance, inventory, owned_rewards, settings } = state.game;
+    const { player, business, finance, settings } = state.game;
     I18N.setLang(player.language_code);
     $("hud-lang-select").value = player.language_code;
     $("hud-cash").textContent = fmt(finance.cash);
     $("hud-nw").textContent = fmt(finance.net_worth);
     $("hud-rep").textContent = `★ ${business.reputation_score}`;
-    $("hud-level").textContent = `L${player.current_level}`;
-    $("hud-day").textContent = `${t("day")} ${player.day_number}`;
-    $("hud-shop-name").textContent = business.name;
-    const totalStock = inventory.reduce((s, i) => s + Number(i.quantity || 0), 0);
-    $("hud-stock-badge").textContent = `Stock: ${totalStock}`;
+    $("hud-trophies").textContent = state.meta.trophies || 0;
+
+    const nw = Number(finance.net_worth || 5000);
+    const stage = computeStage(nw);
+    if (stage > state.meta.highestStage) {
+      state.meta.highestStage = stage;
+      saveMeta();
+      const sInfo = STAGES.find((x) => x.stage === stage);
+      showCelebration(sInfo.icon, `STAGE ${stage} UNLOCKED!`, sInfo.title, sInfo.unlock);
+    }
+    $("hud-stage").textContent = `Stage ${stage}`;
+    $("hud-day").textContent = `Day ${player.day_number}`;
+
+    const owned = getAllOwnedRewards();
+    const canDrive = stage >= 3 || owned.includes("rew_sports_car") || owned.includes("rew_car") || owned.includes("rew_scooter");
+    $("btn-drive-toggle").classList.toggle("hidden", !canDrive);
 
     VOICE.setEnabled(settings.voice_enabled);
     AUDIO.setVolumes(settings.sound_volume, settings.music_volume);
 
     if (window.MBE_SCENE) {
       window.MBE_SCENE.updateAvatar(player.avatar_config || {});
-      window.MBE_SCENE.setOwnedRewards(owned_rewards || []);
+      window.MBE_SCENE.updateShopSign(business.name);
+      window.MBE_SCENE.setOwnedRewards(owned);
+      window.MBE_SCENE.setStage(stage);
+      window.MBE_SCENE.setKingTrophyVisible((state.meta.trophies || 0) > 0);
       window.MBE_SCENE.setQuality(settings.graphics_quality || "medium");
     }
+    updateDailyAndRankHUD();
+    pushMultiplayerState();
     applyStaticTranslations();
   }
 
   async function refreshState() {
     if (!state.playerId) return;
-    const lang = I18N.getLang();
     state.game = await api(`/players/${state.playerId}/state`);
     state.aiMode = state.game.ai_mode || state.aiMode;
-    state.catalog = await api(`/catalog?lang=${state.game.player.language_code || lang}`);
+    state.catalog = await api(`/catalog?lang=${state.game.player.language_code || "en"}`);
     updateHUD();
   }
 
@@ -143,10 +221,24 @@
     $("panel-body").innerHTML = html;
     $("panel-overlay").classList.remove("hidden");
   }
+  function closePanel() { $("panel-overlay").classList.add("hidden"); }
 
-  function closePanel() {
-    $("panel-overlay").classList.add("hidden");
-    VOICE.stopAll();
+  // ---------- Landscape Fullscreen Helper ----------
+  async function toggleLandscapeFullscreen() {
+    AUDIO.playPop();
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("landscape").catch(() => {});
+        }
+        toast("Landscape Fullscreen enabled! Rotate phone sideways.", "good");
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (_) {
+      toast("Rotate your phone sideways for full Landscape Mode!", "info");
+    }
   }
 
   // ---------- Startup ----------
@@ -156,9 +248,18 @@
       state.aiMode = h.ai_mode || "mock_dev";
       updateAiBadges();
     } catch (_) {
-      $("splash-ai-status").textContent = "Backend offline — run backend/run.py";
-      $("splash-ai-status").className = "ai-badge-pill mock";
+      useLocalBackend = true;
+      updateAiBadges();
     }
+
+    MP.init({
+      callback: ({ mode, leaderboard }) => {
+        state.mpMode = mode;
+        state.leaderboard = leaderboard;
+        updateDailyAndRankHUD();
+        if (window.MBE_SCENE) window.MBE_SCENE.updateLeaderboardVisuals(leaderboard);
+      },
+    });
 
     if (state.playerId) {
       try {
@@ -170,66 +271,48 @@
       }
     }
 
-    // Bind splash language buttons
     document.querySelectorAll("#splash-lang-row .lang-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("#splash-lang-row .lang-pill").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        const lang = btn.dataset.lang;
-        I18N.setLang(lang);
-        state.wizardDraft.language_code = lang;
-        applyStaticTranslations();
-        AUDIO.playPop();
+        I18N.setLang(btn.dataset.lang);
+        state.wizardDraft.language_code = btn.dataset.lang;
+        applyStaticTranslations(); AUDIO.playPop();
       });
     });
 
-    $("btn-new-game").addEventListener("click", () => {
-      AUDIO.unlock();
-      AUDIO.playPop();
-      startOnboarding();
-    });
-
-    $("btn-continue-game").addEventListener("click", () => {
-      AUDIO.unlock();
-      AUDIO.playPop();
-      enterGame();
-    });
-
+    $("btn-new-game").addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); startOnboarding(); });
+    $("btn-continue-game").addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); enterGame(); });
+    $("celeb-ok").addEventListener("click", () => { $("celebration-overlay").classList.add("hidden"); AUDIO.playPop(); });
     $("wiz-back").addEventListener("click", () => {
       AUDIO.playPop();
-      if (state.wizardStep === 0) {
-        $("onboarding-screen").classList.add("hidden");
-        $("splash-screen").classList.remove("hidden");
-      } else {
-        state.wizardStep--;
-        renderWizard();
-      }
+      if (state.wizardStep === 0) { $("onboarding-screen").classList.add("hidden"); $("splash-screen").classList.remove("hidden"); }
+      else { state.wizardStep--; renderWizard(); }
     });
-
     $("wiz-next").addEventListener("click", async () => {
       AUDIO.playPop();
       if (!captureWizardStep()) return;
-      if (state.wizardStep < 2) {
-        state.wizardStep++;
-        renderWizard();
-      } else {
-        await finishOnboarding();
-      }
+      if (state.wizardStep < 2) { state.wizardStep++; renderWizard(); }
+      else await finishOnboarding();
     });
 
-    $("panel-close").addEventListener("click", () => {
+    $("panel-close").addEventListener("click", () => { AUDIO.playPop(); closePanel(); });
+    $("btn-landscape").addEventListener("click", toggleLandscapeFullscreen);
+    $("daily-hud-card").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
+    $("hud-trophy-pill").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
+
+    $("btn-drive-toggle").addEventListener("click", () => {
+      if (!window.MBE_SCENE) return;
+      state.driving = window.MBE_SCENE.setDriving(!state.driving);
+      $("btn-drive-toggle").textContent = state.driving ? "🚶 Walk" : "🚗 Drive";
+      toast(state.driving ? "Driving your Sports Car! Use WASD / Joystick!" : "Walking on foot.", "good");
       AUDIO.playPop();
-      closePanel();
     });
 
     $("hud-lang-select").addEventListener("change", async (e) => {
-      const lang = e.target.value;
-      I18N.setLang(lang);
+      I18N.setLang(e.target.value);
       if (state.playerId) {
-        await api(`/players/${state.playerId}/settings`, {
-          method: "PUT",
-          body: JSON.stringify({ language_code: lang }),
-        });
+        await api(`/players/${state.playerId}/settings`, { method: "PUT", body: JSON.stringify({ language_code: e.target.value }) });
         await refreshState();
       }
       toast("Language updated!", "good");
@@ -237,98 +320,87 @@
 
     $("btn-time-toggle").addEventListener("click", () => {
       state.timeMode = (state.timeMode + 1) % 3;
-      const icons = ["☀️", "🌅", "🌙"];
-      $("btn-time-toggle").textContent = icons[state.timeMode];
+      $("btn-time-toggle").textContent = ["☀️", "🌅", "🌙"][state.timeMode];
       if (window.MBE_SCENE) window.MBE_SCENE.applyTimeMode(state.timeMode);
       AUDIO.playPop();
     });
-
     $("btn-weather-toggle").addEventListener("click", () => {
       state.rainOn = !state.rainOn;
       $("btn-weather-toggle").textContent = state.rainOn ? "🌧️" : "🌦️";
       if (window.MBE_SCENE) window.MBE_SCENE.setRain(state.rainOn);
       AUDIO.playPop();
     });
+    $("customer-callout").addEventListener("click", () => openTalkMode(false));
 
-    $("btn-save-top").addEventListener("click", async () => {
-      await refreshState();
-      AUDIO.playPop();
-      toast(t("saved_toast"), "good");
+    // Talking HUD controls
+    $("talk-close").addEventListener("click", exitTalkMode);
+    $("talk-type-toggle").addEventListener("click", () => $("talk-type-row").classList.toggle("hidden"));
+    $("talk-mic-btn").addEventListener("click", () => {
+      const btn = $("talk-mic-btn");
+      VOICE.startListening({
+        locale: I18N.getLocale(),
+        onState: (on) => { btn.classList.toggle("listening", on); btn.textContent = on ? "🔴 Listening..." : "🎤 Speak"; },
+        onResult: (txt) => { $("talk-msg-input").value = txt; sendTalkTurn(txt, null); },
+        onError: () => toast("Voice mic unavailable — tap a spoken chip or ⌨️ to type!", "warn"),
+      });
     });
-
-    $("customer-callout").addEventListener("click", () => {
-      openCustomerPanel(false);
+    $("talk-counter-btn").addEventListener("click", () => {
+      const num = Number($("talk-offer-input").value);
+      if (num > 0) sendTalkTurn(`I can give it to you for ${fmt(num)} each.`, num);
     });
+    $("talk-accept-btn").addEventListener("click", () => {
+      if (state.activeCustomer) completeSale(Number(state.activeCustomer.opening_offer_unit), 8);
+    });
+    $("talk-send-btn").addEventListener("click", () => {
+      const msg = $("talk-msg-input").value.trim();
+      if (msg) { $("talk-msg-input").value = ""; sendTalkTurn(msg, null); }
+    });
+    $("talk-offer-input").addEventListener("input", updateTalkProfitPill);
 
     document.querySelectorAll(".hud-dock .dock-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        AUDIO.playPop();
-        handleOpenRoute(btn.dataset.panel);
-      });
+      btn.addEventListener("click", () => { AUDIO.playPop(); handleRoute(btn.dataset.panel); });
     });
 
     setupJoystick();
 
-    // Hook 3D building clicks
-    const hookScene = setInterval(() => {
+    const hook = setInterval(() => {
       if (window.MBE_SCENE) {
-        window.MBE_SCENE.onBuildingClick = (panel) => {
-          AUDIO.playPop();
-          handleOpenRoute(panel);
-        };
-        clearInterval(hookScene);
+        window.MBE_SCENE.onBuildingClick = (panel) => { AUDIO.playPop(); handleRoute(panel); };
+        window.MBE_SCENE.onMoveSync = (x, z, rot) => pushMultiplayerState(x, z, rot);
+        clearInterval(hook);
       }
     }, 200);
   }
 
-  function handleOpenRoute(route) {
-    if (route === "customer") openCustomerPanel(true);
+  function handleRoute(route) {
+    if (route === "customer") openTalkMode(true);
+    else if (route === "compete") openCompetePanel();
+    else if (route === "stages") openStagesPanel();
     else if (route === "suppliers") openSuppliersPanel();
     else if (route === "shop") openShopPanel();
     else if (route === "finances") openFinancePanel();
-    else if (route === "missions") openMissionsPanel();
     else if (route === "academy") openAcademyPanel();
-    else if (route === "roadmap") openRoadmapPanel();
+    else if (route === "rewards") openRewardsPanel();
     else if (route === "more") openMoreMenu();
   }
 
   function setupJoystick() {
-    const zone = $("joystick-zone");
-    const knob = $("joystick-knob");
-    let active = false;
-    const maxR = 26;
-
-    function update(clientX, clientY) {
+    const zone = $("joystick-zone"), knob = $("joystick-knob");
+    let active = false; const maxR = 24;
+    function upd(cx, cy) {
       const r = zone.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
-      }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
       if (window.MBE_SCENE) window.MBE_SCENE.setJoystick(dx / maxR, dy / maxR);
     }
-
-    zone.addEventListener("pointerdown", (e) => {
-      active = true;
-      zone.setPointerCapture(e.pointerId);
-      update(e.clientX, e.clientY);
-    });
-    zone.addEventListener("pointermove", (e) => {
-      if (active) update(e.clientX, e.clientY);
-    });
-    zone.addEventListener("pointerup", () => {
-      active = false;
-      knob.style.transform = "translate(0, 0)";
-      if (window.MBE_SCENE) window.MBE_SCENE.setJoystick(0, 0);
-    });
+    zone.addEventListener("pointerdown", (e) => { active = true; zone.setPointerCapture(e.pointerId); upd(e.clientX, e.clientY); });
+    zone.addEventListener("pointermove", (e) => { if (active) upd(e.clientX, e.clientY); });
+    zone.addEventListener("pointerup", () => { active = false; knob.style.transform = "translate(0,0)"; if (window.MBE_SCENE) window.MBE_SCENE.setJoystick(0, 0); });
   }
 
-  // ---------- Onboarding Wizard ----------
+  // ---------- Onboarding ----------
   function startOnboarding() {
     state.wizardStep = 0;
     $("splash-screen").classList.add("hidden");
@@ -337,94 +409,46 @@
   }
 
   function renderWizard() {
-    const dots = $("wizard-dots");
-    dots.innerHTML = [0, 1, 2].map((i) => `<span class="wiz-dot ${i === state.wizardStep ? "active" : ""}"></span>`).join("");
-    const body = $("wizard-body");
+    $("wizard-dots").innerHTML = [0, 1, 2].map((i) => `<span class="wiz-dot ${i === state.wizardStep ? "active" : ""}"></span>`).join("");
     const d = state.wizardDraft;
     $("wiz-next").textContent = state.wizardStep === 2 ? t("begin_journey") : "Next →";
-
+    const body = $("wizard-body");
     if (state.wizardStep === 0) {
       body.innerHTML = `
         <h2 style="margin:0 0 6px;">🛡️ ${t("consent_title")}</h2>
         <p class="muted">${t("consent_desc")}</p>
-        <div class="field" style="margin-top:14px;">
-          <label>Guardian Name</label>
-          <input id="w-guardian" class="input" value="${d.guardian_name}" />
-        </div>
-        <div class="field">
-          <label>Parent Dashboard PIN (4–12 chars)</label>
-          <input id="w-pin" type="password" class="input" value="${d.parent_pin}" />
-        </div>
-        <label style="display:flex;gap:10px;align-items:center;font-size:13px;font-weight:700;cursor:pointer;background:#f0fdf4;padding:10px;border-radius:12px;">
-          <input id="w-consent" type="checkbox" ${d.consent ? "checked" : ""} />
-          <span>${t("consent_check")}</span>
-        </label>
-      `;
+        <div class="field" style="margin-top:10px;"><label>Guardian Name</label><input id="w-guardian" class="input" value="${d.guardian_name}" /></div>
+        <div class="field"><label>Parent PIN (4–12 chars)</label><input id="w-pin" type="password" class="input" value="${d.parent_pin}" /></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;background:#f0fdf4;padding:9px;border-radius:10px;">
+          <input id="w-consent" type="checkbox" ${d.consent ? "checked" : ""} /><span>${t("consent_check")}</span>
+        </label>`;
     } else if (state.wizardStep === 1) {
       body.innerHTML = `
-        <h2 style="margin:0 0 6px;">🌍 ${t("choose_lang")} & ${t("choose_age")}</h2>
-        <div class="chip-row" style="margin-top:12px;">
-          ${[["en", "English"], ["hi", "हिन्दी (Hindi)"], ["mr", "मराठी (Marathi)"]].map(([c, lbl]) => `
-            <button type="button" class="lang-pill ${d.language_code === c ? "active" : ""}" data-wlang="${c}">${lbl}</button>
-          `).join("")}
+        <h2 style="margin:0 0 6px;">🌍 Language & Difficulty</h2>
+        <div class="chip-row" style="margin-top:10px;">
+          ${[["en", "English"], ["hi", "हिन्दी"], ["mr", "मराठी"]].map(([c, lbl]) => `<button type="button" class="lang-pill ${d.language_code === c ? "active" : ""}" data-wlang="${c}">${lbl}</button>`).join("")}
         </div>
-        <div class="grid-3" style="margin-top:12px;">
-          ${[
-            ["8-10", "Ages 8–10", "Simple shops, visual math helpers, friendly buyers"],
-            ["11-13", "Ages 11–13", "Margins, discounts, suppliers & bargaining"],
-            ["14-16", "Ages 14–16", "Cash flow, taxes, ROI & strategic decisions"],
-          ].map(([band, title, desc]) => `
-            <button type="button" class="sub-card" style="text-align:left;cursor:pointer;border:2px solid ${d.age_band === band ? "var(--brand-orange)" : "var(--border)"}" data-wage="${band}">
-              <h4>${title}</h4><div class="muted">${desc}</div>
-            </button>
-          `).join("")}
-        </div>
-      `;
-      body.querySelectorAll("[data-wlang]").forEach((b) => b.addEventListener("click", () => {
-        d.language_code = b.dataset.wlang;
-        I18N.setLang(d.language_code);
-        renderWizard();
-      }));
-      body.querySelectorAll("[data-wage]").forEach((b) => b.addEventListener("click", () => {
-        d.age_band = b.dataset.wage;
-        renderWizard();
-      }));
+        <div class="grid-3">
+          ${[["8-10", "Ages 8–10", "Visual helpers & easy talks"], ["11-13", "Ages 11–13", "Margins & tough bargaining"], ["14-16", "Ages 14–16", "ROI, taxes & strategy"]].map(([b, ti, de]) => `
+            <button type="button" class="sub-card" style="text-align:left;cursor:pointer;border:2px solid ${d.age_band === b ? "var(--brand-orange)" : "var(--border)"}" data-wage="${b}"><h4>${ti}</h4><div class="muted">${de}</div></button>`).join("")}
+        </div>`;
+      body.querySelectorAll("[data-wlang]").forEach((b) => b.addEventListener("click", () => { d.language_code = b.dataset.wlang; I18N.setLang(d.language_code); renderWizard(); }));
+      body.querySelectorAll("[data-wage]").forEach((b) => b.addEventListener("click", () => { d.age_band = b.dataset.wage; renderWizard(); }));
     } else {
       body.innerHTML = `
-        <h2 style="margin:0 0 8px;">🧑 ${t("create_hero")}</h2>
+        <h2 style="margin:0 0 8px;">🧑 Create Your Character</h2>
         <div class="grid-2">
-          <div class="field"><label>${t("player_name")}</label><input id="w-name" class="input" value="${d.display_name}" /></div>
-          <div class="field"><label>${t("shop_name")}</label><input id="w-shop" class="input" value="${d.shop_name}" /></div>
+          <div class="field"><label>Your Name</label><input id="w-name" class="input" value="${d.display_name}" /></div>
+          <div class="field"><label>Shop Name</label><input id="w-shop" class="input" value="${d.shop_name}" /></div>
         </div>
-        <div class="field">
-          <label>Outfit Color</label>
-          <div class="swatch-row">
-            ${["#ff6b35", "#2563eb", "#10b981", "#ec4899", "#7c3aed", "#f59e0b"].map((c) => `
-              <button type="button" class="swatch ${d.shirt === c ? "active" : ""}" style="background:${c}" data-shirt="${c}"></button>
-            `).join("")}
-          </div>
-        </div>
-        <div class="field">
-          <label>Headgear</label>
-          <div class="chip-row">
-            ${[["cap", "🧢 Cap"], ["crown", "👑 Crown"], ["none", "🙂 None"]].map(([id, lbl]) => `
-              <button type="button" class="chip-btn" style="border-color:${d.accessory === id ? "var(--brand-orange)" : ""}" data-acc="${id}">${lbl}</button>
-            `).join("")}
-          </div>
-        </div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;">
-          <input id="w-skip" type="checkbox" ${d.tutorial_skipped ? "checked" : ""} />
-          <span>${t("skip_tutorial")}</span>
-        </label>
-      `;
-      body.querySelectorAll("[data-shirt]").forEach((b) => b.addEventListener("click", () => {
-        d.shirt = b.dataset.shirt;
-        renderWizard();
-      }));
-      body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => {
-        d.accessory = b.dataset.acc;
-        renderWizard();
-      }));
+        <div class="field"><label>Jacket / Shirt Color</label><div class="swatch-row">
+          ${["#ff6b35", "#2563eb", "#10b981", "#ec4899", "#7c3aed", "#f59e0b"].map((c) => `<button type="button" class="swatch ${d.shirt === c ? "active" : ""}" style="background:${c}" data-shirt="${c}"></button>`).join("")}
+        </div></div>
+        <div class="field"><label>Headgear</label><div class="chip-row">
+          ${[["cap", "🧢 Cap"], ["crown", "👑 Crown"], ["glasses", "🕶️ Shades"], ["none", "🙂 None"]].map(([id, lbl]) => `<button type="button" class="chip-btn" style="border-color:${d.accessory === id ? "var(--brand-orange)" : ""}" data-acc="${id}">${lbl}</button>`).join("")}
+        </div></div>`;
+      body.querySelectorAll("[data-shirt]").forEach((b) => b.addEventListener("click", () => { d.shirt = b.dataset.shirt; renderWizard(); }));
+      body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { d.accessory = b.dataset.acc; renderWizard(); }));
     }
   }
 
@@ -434,13 +458,12 @@
       d.guardian_name = ($("w-guardian")?.value || "Parent").trim();
       d.parent_pin = ($("w-pin")?.value || "").trim();
       d.consent = Boolean($("w-consent")?.checked);
-      if (!d.consent) { toast("Parent/guardian consent is required.", "bad"); return false; }
-      if (d.parent_pin.length < 4) { toast("PIN must be at least 4 characters.", "bad"); return false; }
+      if (!d.consent) { toast("Parent consent required.", "bad"); return false; }
+      if (d.parent_pin.length < 4) { toast("PIN min 4 chars.", "bad"); return false; }
     } else if (state.wizardStep === 2) {
       d.display_name = ($("w-name")?.value || "").trim();
       d.shop_name = ($("w-shop")?.value || "").trim();
-      d.tutorial_skipped = Boolean($("w-skip")?.checked);
-      if (d.display_name.length < 2 || d.shop_name.length < 2) { toast("Enter valid player & shop names.", "bad"); return false; }
+      if (d.display_name.length < 2 || d.shop_name.length < 2) { toast("Enter valid names.", "bad"); return false; }
     }
     return true;
   }
@@ -451,29 +474,22 @@
       const created = await api("/players", {
         method: "POST",
         body: JSON.stringify({
-          display_name: d.display_name,
-          language_code: d.language_code,
-          age_band: d.age_band,
-          shop_name: d.shop_name,
-          parent_consent: d.consent,
-          guardian_name: d.guardian_name,
-          parent_pin: d.parent_pin,
-          tutorial_skipped: d.tutorial_skipped,
-          avatar_config: { shirt: d.shirt, skin: "#f1c27d", hair: d.hair, accessory: d.accessory },
+          display_name: d.display_name, language_code: d.language_code, age_band: d.age_band,
+          shop_name: d.shop_name, parent_consent: d.consent, guardian_name: d.guardian_name,
+          parent_pin: d.parent_pin, tutorial_skipped: true,
+          avatar_config: { shirt: d.shirt, jacket: "#1e293b", skin: "#e0ac69", hair: d.hair, accessory: d.accessory },
         }),
       });
       state.playerId = created.player.id;
       localStorage.setItem(PLAYER_ID_KEY, state.playerId);
+      state.meta = { trophies: 0, dailySales: 0, dailyDay: 1, dailyClaimed: false, highestStage: 1, giftedRewards: [] };
+      saveMeta();
       state.game = created;
       state.catalog = await api(`/catalog?lang=${d.language_code}`);
       AUDIO.playLevelUp();
       enterGame();
-      if (!d.tutorial_skipped) {
-        setTimeout(() => openTutorialModal(), 500);
-      }
-    } catch (err) {
-      toast(err.message, "bad");
-    }
+      toast("Tip: Rotate phone sideways or tap ⛶ for Landscape Mode!", "info");
+    } catch (err) { toast(err.message, "bad"); }
   }
 
   function enterGame() {
@@ -481,219 +497,123 @@
     $("onboarding-screen").classList.add("hidden");
     $("game-hud").classList.remove("hidden");
     if (window.MBE_SCENE) window.MBE_SCENE.setOrbitMode(false);
+    MP.joinRoom("EMPIRE", {
+      id: state.playerId,
+      name: state.game.player.display_name,
+      shop_name: state.game.business.name,
+      color: state.game.player.avatar_config?.shirt || "#ff6b35",
+      x: 0, z: 2.1, rot: 0,
+      daily_sales: state.meta.dailySales || 0,
+      net_worth: Number(state.game.finance.net_worth || 5000),
+      trophies: state.meta.trophies || 0,
+      stage: computeStage(Number(state.game.finance.net_worth || 5000)),
+    });
     updateHUD();
     spawnBackgroundCustomer();
   }
 
-  function openTutorialModal() {
-    openPanel("🎓 Quick Entrepreneur Guide", "Your ₹5,000 Starter Playbook", `
-      <div class="sub-card" style="margin-bottom:12px;">
-        <p style="margin:0;font-weight:700;">${t("tutorial_welcome")}</p>
-      </div>
-      <div class="grid-3">
-        <div class="sub-card"><h4>1️⃣ Buy Stock</h4><p class="muted">Visit Suppliers to bargain for wholesale prices & bulk discounts.</p></div>
-        <div class="sub-card"><h4>2️⃣ Serve Buyers</h4><p class="muted">Use your mic or chat to negotiate with AI customers in EN, HI, or MR!</p></div>
-        <div class="sub-card"><h4>3️⃣ Track Profit</h4><p class="muted">Profit = Selling Price − Cost Price − Variable Expense.</p></div>
-      </div>
-      <div style="margin-top:16px;text-align:right;">
-        <button class="btn btn-primary" id="tut-go">Let's Go! 🚀</button>
-      </div>
-    `);
-    $("tut-go").addEventListener("click", () => {
-      closePanel();
-      openCustomerPanel(true);
-    });
-  }
-
-  // ---------- Customer Negotiation + Voice ----------
+  // ---------- GTA / Car-Sale Style Cinematic In-World Talking ----------
   async function spawnBackgroundCustomer() {
     if (!state.game) return;
     try {
-      const cust = await api(`/customers/spawn?player_id=${state.playerId}&business_id=${state.game.business.id}`, {
-        method: "POST",
-      });
+      const cust = await api(`/customers/spawn?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
       state.activeCustomer = cust;
       state.negRound = 1;
       state.customerFinalized = false;
-      state.chatLog = [{ speaker: "ai", text: cust.greeting }];
+      state.lastCaption = cust.greeting;
       if (window.MBE_SCENE) window.MBE_SCENE.spawnCustomerVisual(cust.shirt_color);
-      $("customer-callout-text").textContent = `${cust.name} wants ${cust.quantity}x ${cust.product_icon} ${cust.product_name}`;
+      $("customer-callout-text").textContent = `${cust.name} wants ${cust.product_icon} ${cust.product_name}`;
       $("customer-callout").classList.remove("hidden");
     } catch (_) {}
   }
 
-  async function openCustomerPanel(spawnFresh = false) {
-    if (spawnFresh || !state.activeCustomer) {
-      await spawnBackgroundCustomer();
-    }
-    if (!state.activeCustomer) return;
-    $("customer-callout").classList.add("hidden");
-    renderCustomerPanel();
-    // Speak greeting automatically if enabled
-    VOICE.speak(
-      state.activeCustomer.greeting,
-      I18N.getLocale(),
-      state.activeCustomer.voice_pitch,
-      state.activeCustomer.voice_rate
-    );
+  function updateTalkProfitPill() {
+    const c = state.activeCustomer;
+    if (!c) return;
+    const inv = state.game.inventory.find((i) => i.product_id === c.product_id);
+    const unitCost = (inv ? Number(inv.avg_unit_cost) : Number(c.unit_cost)) + (inv ? Number(inv.variable_expense) : 10);
+    const val = Number($("talk-offer-input").value || c.opening_offer_unit);
+    const prof = Math.round((val - unitCost) * c.quantity);
+    const pill = $("talk-profit-pill");
+    pill.className = `profit-chip ${prof >= 0 ? "good" : "bad"}`;
+    pill.textContent = prof >= 0 ? `Profit +${fmt(prof)}` : `Loss ${fmt(prof)}`;
   }
 
-  function renderCustomerPanel() {
+  async function openTalkMode(spawnFresh = false) {
+    if (spawnFresh || !state.activeCustomer) await spawnBackgroundCustomer();
+    if (!state.activeCustomer) return;
     const c = state.activeCustomer;
     const inv = state.game.inventory.find((i) => i.product_id === c.product_id);
-    const unitCost = inv ? Number(inv.avg_unit_cost) : Number(c.unit_cost);
-    const varExp = inv ? Number(inv.variable_expense) : 10;
+    const stockAvail = inv ? inv.quantity : 0;
     const sp = Number(c.selling_price);
     const curOffer = Math.round(Number(c.opening_offer_unit));
-    const stockAvail = inv ? inv.quantity : 0;
 
-    const profitAtOffer = (curOffer - unitCost - varExp) * c.quantity;
-    const aiBadge = state.aiMode === "live_llm" ? t("ai_mode_live") : t("ai_mode_mock");
+    $("customer-callout").classList.add("hidden");
+    $("game-hud").classList.add("hidden");
+    $("talk-overlay").classList.remove("hidden");
+    if (window.MBE_SCENE) window.MBE_SCENE.enterTalkCamera();
 
-    const memNote = c.visits_count > 0
-      ? `🧠 Returning buyer! Visited ${c.visits_count}x before.`
-      : `👋 First-time visitor`;
+    $("talk-name").textContent = c.name;
+    $("talk-avatar-icon").textContent = c.product_icon;
+    $("talk-sub-meta").textContent = `${c.personality_name} • Wants ${c.quantity}x ${c.product_name} • Patience ${Math.max(1, c.patience - state.negRound + 1)}`;
+    $("talk-stock-pill").textContent = `Stock: ${stockAvail}`;
+    $("talk-caption").textContent = `"${state.lastCaption}"`;
+    $("talk-tip-line").textContent = stockAvail < c.quantity ? "⚠️ Out of stock! Close & visit Wholesale Hub to restock." : "";
+    $("talk-offer-input").value = sp;
+    $("talk-accept-btn").textContent = `🤝 Deal (${fmt(curOffer)})`;
+    $("talk-accept-btn").disabled = stockAvail < c.quantity || state.customerFinalized;
 
-    openPanel(
-      `${c.product_icon} ${c.name} — ${c.personality_name}`,
-      `${aiBadge} • Patience: ${Math.max(0, c.patience - state.negRound + 1)} left • ${memNote}`,
-      `
-        <div class="grid-3" style="margin-bottom:10px;">
-          <div class="kpi-card"><div class="lbl">Wants</div><div class="val">${c.quantity}x ${c.product_name}</div></div>
-          <div class="kpi-card"><div class="lbl">${t("cost_price")} / unit</div><div class="val">${fmt(unitCost + varExp)}</div></div>
-          <div class="kpi-card"><div class="lbl">In Stock</div><div class="val ${stockAvail < c.quantity ? "negative" : "positive"}">${stockAvail}</div></div>
-        </div>
-        ${stockAvail < c.quantity ? `<div class="profit-preview bad">⚠️ ${t("no_stock_warning")} <button class="btn btn-sm btn-primary" id="btn-go-sup" style="margin-left:8px;">Open Suppliers</button></div>` : ""}
-
-        <div class="chat-log" id="cust-chat-log">
-          ${state.chatLog.map((m) => `<div class="bubble ${m.speaker}">${m.text}</div>`).join("")}
-        </div>
-
-        <div id="profit-preview-box" class="profit-preview ${profitAtOffer >= 0 ? "good" : "bad"}">
-          If sold at ${fmt(curOffer)}/unit → Total ${fmt(curOffer * c.quantity)} |
-          ${profitAtOffer >= 0 ? `${t("profit")}: +${fmt(profitAtOffer)}` : `${t("loss")}: ${fmt(profitAtOffer)}`}
-        </div>
-
-        <div class="chip-row">
-          <button class="chip-btn" data-qoffer="${sp}">Shop Price (${fmt(sp)})</button>
-          <button class="chip-btn" data-qoffer="${Math.max(50, sp - 40)}">-₹40 Discount (${fmt(Math.max(50, sp - 40))})</button>
-          <button class="chip-btn" data-qoffer="${Math.round((sp + curOffer) / 2)}">Meet Halfway (${fmt(Math.round((sp + curOffer) / 2))})</button>
-          <button class="chip-btn" data-qoffer="${Math.round(unitCost + varExp)}">Break-Even (${fmt(Math.round(unitCost + varExp))})</button>
-        </div>
-
-        <div class="voice-bar" style="margin-bottom:10px;">
-          <button id="btn-mic-talk" class="mic-btn">🎤 ${t("talk_mic")}</button>
-          <input id="cust-msg-input" class="input" style="flex:1;min-width:160px;" placeholder="Speak or type e.g. '₹${sp - 30} each' or ask about quality" />
-          <button id="btn-cust-send" class="btn btn-secondary btn-sm">${t("send")}</button>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
-          <div style="display:flex;gap:8px;align-items:center;">
-            <label style="font-size:12px;font-weight:800;">Counter ₹/unit:</label>
-            <input id="cust-offer-num" type="number" class="input" style="width:110px;padding:7px 10px;" value="${sp}" min="1" />
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="btn-accept-offer" class="btn btn-success btn-sm" ${state.customerFinalized || stockAvail < c.quantity ? "disabled" : ""}>✅ ${t("accept_deal")} (${fmt(curOffer)})</button>
-            <button id="btn-send-counter" class="btn btn-primary btn-sm" ${state.customerFinalized ? "disabled" : ""}>💬 ${t("send_offer")}</button>
-            <button id="btn-cust-leave" class="btn btn-ghost btn-sm">${t("decline")}</button>
-          </div>
-        </div>
-        ${!VOICE.isSupportedSTT() ? `<p class="muted" style="margin:8px 0 0;">ℹ️ ${t("voice_fallback_note")}</p>` : ""}
-      `
-    );
-
-    const logEl = $("cust-chat-log");
-    logEl.scrollTop = logEl.scrollHeight;
-
-    const btnGoSup = $("btn-go-sup");
-    if (btnGoSup) btnGoSup.addEventListener("click", openSuppliersPanel);
-
-    const offerInput = $("cust-offer-num");
-    const updatePreview = () => {
-      const val = Number(offerInput.value || 0);
-      const prof = (val - unitCost - varExp) * c.quantity;
-      const box = $("profit-preview-box");
-      box.className = `profit-preview ${prof >= 0 ? "good" : "bad"}`;
-      box.textContent = `If sold at ${fmt(val)}/unit → Total ${fmt(val * c.quantity)} | ${prof >= 0 ? t("profit") + ": +" + fmt(prof) : t("loss") + ": " + fmt(prof)}`;
-    };
-    offerInput.addEventListener("input", updatePreview);
-    updatePreview();
-
-    document.querySelectorAll("[data-qoffer]").forEach((b) => {
+    const mid = Math.round((sp + curOffer) / 2);
+    const qRow = $("talk-quick-row");
+    qRow.innerHTML = [
+      [`"Full price ${fmt(sp)}"`, sp],
+      [`"Special discount ${fmt(Math.max(50, sp - 40))}"`, Math.max(50, sp - 40)],
+      [`"Meet halfway ${fmt(mid)}"`, mid],
+      [`"Ask about quality"`, null],
+    ].map(([lbl, num]) => `<button class="quick-say-btn" data-qval="${num ?? ""}">${lbl}</button>`).join("");
+    qRow.querySelectorAll(".quick-say-btn").forEach((b) => {
       b.addEventListener("click", () => {
-        offerInput.value = b.dataset.qoffer;
-        $("cust-msg-input").value = `I can offer ₹${b.dataset.qoffer} each.`;
-        updatePreview();
+        const val = b.dataset.qval;
+        if (val) { $("talk-offer-input").value = val; updateTalkProfitPill(); sendTalkTurn(`I can do ${fmt(val)} each.`, Number(val)); }
+        else sendTalkTurn("This toy has great build quality and warranty!", null);
       });
     });
 
-    $("btn-mic-talk").addEventListener("click", () => {
-      const micBtn = $("btn-mic-talk");
-      VOICE.startListening({
-        locale: I18N.getLocale(),
-        onState: (isListening) => {
-          micBtn.classList.toggle("listening", isListening);
-          micBtn.textContent = isListening ? `🔴 ${t("listening")}` : `🎤 ${t("talk_mic")}`;
-        },
-        onResult: (transcript) => {
-          $("cust-msg-input").value = transcript;
-          sendCustomerTurn(transcript, null);
-        },
-        onError: () => {
-          toast(t("voice_fallback_note"), "warn");
-        },
-      });
-    });
+    updateTalkProfitPill();
+    speakWithWave(state.lastCaption, c.voice_pitch, c.voice_rate);
+  }
 
-    $("btn-cust-send").addEventListener("click", () => {
-      const msg = $("cust-msg-input").value.trim();
-      if (!msg) return;
-      sendCustomerTurn(msg, null);
-    });
-
-    $("btn-send-counter").addEventListener("click", () => {
-      const num = Number(offerInput.value);
-      if (!num || num <= 0) return;
-      sendCustomerTurn(`I can offer ${fmt(num)} per unit.`, num);
-    });
-
-    $("btn-accept-offer").addEventListener("click", () => {
-      completeSale(Number(c.opening_offer_unit), 8);
-    });
-
-    $("btn-cust-leave").addEventListener("click", () => {
-      VOICE.stopAll();
-      if (window.MBE_SCENE) window.MBE_SCENE.dismissCustomer();
-      state.activeCustomer = null;
-      closePanel();
-      setTimeout(spawnBackgroundCustomer, 2000);
+  function speakWithWave(text, pitch = 1, rate = 1) {
+    VOICE.speak(text, I18N.getLocale(), pitch, rate, {
+      onStart: () => $("talk-wave").classList.add("speaking"),
+      onEnd: () => $("talk-wave").classList.remove("speaking"),
     });
   }
 
-  async function sendCustomerTurn(message, explicitOffer) {
+  function exitTalkMode() {
+    VOICE.stopAll();
+    $("talk-overlay").classList.add("hidden");
+    $("game-hud").classList.remove("hidden");
+    if (window.MBE_SCENE) window.MBE_SCENE.exitTalkCamera();
+  }
+
+  async function sendTalkTurn(message, explicitOffer) {
     const c = state.activeCustomer;
     if (!c || state.customerFinalized) return;
-    state.chatLog.push({ speaker: "player", text: message });
     try {
       const res = await api("/customers/chat", {
         method: "POST",
         body: JSON.stringify({
-          player_id: state.playerId,
-          business_id: state.game.business.id,
-          customer_id: c.customer_id,
-          product_id: c.product_id,
-          quantity: c.quantity,
-          round_number: state.negRound,
-          message,
-          explicit_offer_unit: explicitOffer,
+          player_id: state.playerId, business_id: state.game.business.id,
+          customer_id: c.customer_id, product_id: c.product_id, quantity: c.quantity,
+          round_number: state.negRound, message, explicit_offer_unit: explicitOffer,
           customer_budget_unit: c.budget_token,
         }),
       });
-      state.aiMode = res.ai_mode || state.aiMode;
-      state.chatLog.push({ speaker: "ai", text: res.reply });
-      if (res.teaching_tip) state.chatLog.push({ speaker: "tip", text: `💡 ${res.teaching_tip}` });
-
-      VOICE.speak(res.reply, I18N.getLocale(), c.voice_pitch, c.voice_rate);
+      state.lastCaption = res.reply;
+      $("talk-caption").textContent = `"${res.reply}"`;
+      if (res.teaching_tip) $("talk-tip-line").textContent = `💡 ${res.teaching_tip}`;
+      speakWithWave(res.reply, c.voice_pitch, c.voice_rate);
 
       if (res.decision === "accept") {
         const agreedUnit = explicitOffer || Number((message.match(/\d+/) || [c.opening_offer_unit])[0]);
@@ -701,21 +621,15 @@
       } else if (res.decision === "counter") {
         state.negRound++;
         c.opening_offer_unit = Number(res.customer_offer_unit);
-        renderCustomerPanel();
+        $("talk-accept-btn").textContent = `🤝 Deal (${fmt(c.opening_offer_unit)})`;
+        $("talk-sub-meta").textContent = `${c.personality_name} • Wants ${c.quantity}x ${c.product_name} • Patience ${Math.max(1, c.patience - state.negRound + 1)}`;
       } else if (res.decision === "walk_away") {
         state.customerFinalized = true;
         AUDIO.playSad();
-        if (window.MBE_SCENE) window.MBE_SCENE.dismissCustomer();
-        renderCustomerPanel();
         toast(`${c.name} walked away.`, "warn");
-        await refreshState();
-        setTimeout(() => { state.activeCustomer = null; spawnBackgroundCustomer(); }, 2800);
-      } else {
-        renderCustomerPanel();
+        setTimeout(() => { exitTalkMode(); if (window.MBE_SCENE) window.MBE_SCENE.dismissCustomer(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 1800);
       }
-    } catch (err) {
-      toast(err.message, "bad");
-    }
+    } catch (err) { toast(err.message, "bad"); }
   }
 
   async function completeSale(agreedUnit, satDelta = 8) {
@@ -725,637 +639,299 @@
       const res = await api("/customers/sell", {
         method: "POST",
         body: JSON.stringify({
-          player_id: state.playerId,
-          business_id: state.game.business.id,
-          customer_id: c.customer_id,
-          product_id: c.product_id,
-          quantity: c.quantity,
-          agreed_unit_price: agreedUnit,
-          discount_total: 0,
-          satisfaction_delta: satDelta,
+          player_id: state.playerId, business_id: state.game.business.id,
+          customer_id: c.customer_id, product_id: c.product_id, quantity: c.quantity,
+          agreed_unit_price: agreedUnit, discount_total: 0, satisfaction_delta: satDelta,
           idempotency_key: `sale-${state.playerId}-${Date.now()}`,
         }),
       });
       state.customerFinalized = true;
-      const netProf = Number(res.net_profit);
+      const rev = Number(res.revenue), netProf = Number(res.net_profit);
+      state.meta.dailySales = (state.meta.dailySales || 0) + rev;
+      saveMeta();
+
       if (netProf >= 0) {
         AUDIO.playCashRegister();
         if (window.MBE_SCENE) window.MBE_SCENE.celebrateCustomer();
-        toast(`Sold! Revenue ${fmt(res.revenue)} | Net Profit +${fmt(netProf)}`, "good");
+        toast(`Sold! +${fmt(rev)} | Profit +${fmt(netProf)}`, "good");
       } else {
         AUDIO.playSad();
-        toast(`Sold at a LOSS: ${fmt(netProf)}. Check cost price!`, "bad");
+        toast(`Sold at LOSS: ${fmt(netProf)}`, "bad");
       }
       await refreshState();
-      renderCustomerPanel();
-      setTimeout(() => { state.activeCustomer = null; spawnBackgroundCustomer(); }, 3000);
-    } catch (err) {
-      toast(err.message, "bad");
-    }
+      // Check Daily Challenge Completion -> BIG GIFT!
+      const ch = getTodayChallenge();
+      if (!state.meta.dailyClaimed && state.meta.dailySales >= ch.targetSales) {
+        state.meta.dailyClaimed = true;
+        if (!state.meta.giftedRewards.includes(ch.giftId)) state.meta.giftedRewards.push(ch.giftId);
+        saveMeta();
+        updateHUD();
+        exitTalkMode();
+        showCelebration("🎁", "DAILY TARGET COMPLETE!", `You hit ${fmt(ch.targetSales)} in sales today!`, `BIG GIFT UNLOCKED: ${ch.giftLabel}`);
+        state.activeCustomer = null;
+        setTimeout(spawnBackgroundCustomer, 2000);
+        return;
+      }
+      setTimeout(() => { exitTalkMode(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 1600);
+    } catch (err) { toast(err.message, "bad"); }
   }
 
-  // ---------- Supplier Negotiation ----------
+  // ---------- 3–4 Player Competition & Business King Ceremony ----------
+  function openCompetePanel() {
+    const board = MP.getLeaderboard();
+    const modeLabel = state.mpMode === "ws_online" ? "🟢 Live Online Room" : state.mpMode === "tab_sync" ? "🟡 Multi-Tab Live + AI Rivals" : "🟠 Live AI Rival Shops (Play Online on FastAPI Server)";
+    const ch = getTodayChallenge();
+    const pct = Math.min(100, Math.round(((state.meta.dailySales || 0) / ch.targetSales) * 100));
+
+    openPanel(
+      "🏆 Shop Competition & Business King",
+      `${modeLabel} • Room: ${MP.getRoomCode()}`,
+      `
+        <div class="sub-card" style="border:2px solid #f59e0b;background:#fffbeb;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong>🎯 Today's Challenge: Sell ${fmt(ch.targetSales)}</strong>
+            <span class="mini-pill">${state.meta.dailyClaimed ? "✅ WON" : ch.giftLabel}</span>
+          </div>
+          <div class="prog-bar"><div class="prog-fill orange" style="width:${pct}%"></div></div>
+          <div class="muted" style="margin-top:4px;">Progress: ${fmt(state.meta.dailySales || 0)} / ${fmt(ch.targetSales)}</div>
+        </div>
+
+        <h4 style="margin:0 0 8px;">Live 4-Shop Standings (Today's Sales)</h4>
+        ${board.map((p) => `
+          <div class="rank-row ${p.isKing ? "king" : ""} ${p.isYou ? "you" : ""}">
+            <div>
+              <strong>${p.isKing ? "👑 " : `#${p.rank} `}${p.name}${p.isYou ? " (YOU)" : ""}</strong>
+              <div class="muted">${p.shop_name} • Stage ${p.stage || 1} • 🏆 ${p.trophies || 0}</div>
+            </div>
+            <div style="text-align:right;">
+              <strong class="positive">${fmt(p.daily_sales)}</strong>
+              <div class="muted">NW ${fmt(p.net_worth)}</div>
+            </div>
+          </div>
+        `).join("")}
+
+        <div class="sub-card" style="margin-top:12px;">
+          <h4>🌐 Join / Host 3–4 Player Room</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="room-code-in" class="input" style="max-width:160px;" value="${MP.getRoomCode()}" placeholder="ROOM" />
+            <button id="btn-join-room" class="btn btn-secondary btn-sm">Join Room</button>
+            <button id="btn-crown-king" class="btn btn-primary btn-sm">👑 End Day & Crown King!</button>
+          </div>
+          <p class="muted" style="margin:6px 0 0;">Tip: Open a 2nd browser tab with the same link to compete live side-by-side, or run FastAPI server for friends across devices!</p>
+        </div>
+      `
+    );
+
+    $("btn-join-room").addEventListener("click", () => {
+      const code = $("room-code-in").value.trim().toUpperCase() || "EMPIRE";
+      MP.joinRoom(code, {
+        id: state.playerId, name: state.game.player.display_name, shop_name: state.game.business.name,
+        color: state.game.player.avatar_config?.shirt || "#ff6b35",
+        daily_sales: state.meta.dailySales || 0, net_worth: Number(state.game.finance.net_worth), trophies: state.meta.trophies || 0,
+      });
+      toast(`Joined room ${code}!`, "good");
+      openCompetePanel();
+    });
+
+    $("btn-crown-king").addEventListener("click", async () => {
+      const top = MP.getLeaderboard()[0];
+      const won = top && top.isYou && top.daily_sales > 0;
+      if (won) {
+        state.meta.trophies = (state.meta.trophies || 0) + 1;
+        state.meta.dailySales = 0;
+        state.meta.dailyClaimed = false;
+        saveMeta();
+        MP.resetDailySales(null);
+        await api(`/day/advance?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
+        await refreshState();
+        closePanel();
+        showCelebration("🏆", "YOU ARE BUSINESS KING!", `Top sales today: ${fmt(top.daily_sales)}!`, "Golden Trophy placed outside your 3D Shop! 👑");
+      } else {
+        const winnerName = top ? top.name : "Rival";
+        state.meta.dailySales = 0;
+        state.meta.dailyClaimed = false;
+        saveMeta();
+        MP.resetDailySales(top ? top.id : null);
+        await api(`/day/advance?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
+        await refreshState();
+        closePanel();
+        showCelebration("👑", `${winnerName} Won Today!`, "Close more deals tomorrow to steal the Golden Trophy!", `New Day ${state.game.player.day_number} Target Started!`);
+      }
+    });
+  }
+
+  // ---------- Open-World Stages ----------
+  function openStagesPanel() {
+    const nw = Number(state.game.finance.net_worth || 5000);
+    const curStage = computeStage(nw);
+    openPanel("🏗️ Open-World Empire Stages", `Your Net Worth: ${fmt(nw)} • Current Stage: ${curStage}/5`, `
+      <div class="grid-2">
+        ${STAGES.map((s) => {
+          const unlocked = curStage >= s.stage;
+          const pct = Math.min(100, Math.round((nw / s.targetNW) * 100));
+          return `
+            <div class="sub-card" style="border:2px solid ${unlocked ? "#16a34a" : "var(--border)"}">
+              <h4>${s.icon} Stage ${s.stage}: ${s.title} ${unlocked ? "✅" : "🔒"}</h4>
+              <div class="muted">Target: <strong>${fmt(s.targetNW)}</strong> • ${s.unlock}</div>
+              <div class="prog-bar"><div class="prog-fill ${unlocked ? "" : "orange"}" style="width:${pct}%"></div></div>
+            </div>`;
+        }).join("")}
+      </div>
+    `);
+  }
+
+  // ---------- Suppliers / Shop / Finances / More ----------
   function openSuppliersPanel() {
     const { suppliers, products } = state.catalog;
     const toyProducts = products.filter((p) => p.category_id === "toy_shop");
-    openPanel(
-      `🚚 ${t("suppliers")}`,
-      "Compare quality, MOQ, bulk discounts & negotiate wholesale prices!",
-      `
-        <div class="grid-2" style="margin-bottom:14px;">
-          <div class="field">
-            <label>Select Supplier</label>
-            <select id="sup-sel" class="select">
-              ${suppliers.map((s) => `<option value="${s.id}">${s.name} (${"★".repeat(s.quality_rating)} • Deliv ${fmt(s.delivery_charge)})</option>`).join("")}
-            </select>
-          </div>
-          <div class="field">
-            <label>Select Toy Product</label>
-            <select id="sup-prod" class="select">
-              ${toyProducts.map((p) => `<option value="${p.id}">${p.icon} ${p.name} (Base ${fmt(p.base_cost)})</option>`).join("")}
-            </select>
-          </div>
-        </div>
-        <div id="sup-card-info" class="sub-card" style="margin-bottom:12px;"></div>
-        <div class="grid-2">
-          <div class="field"><label>Order Quantity</label><input id="sup-qty" type="number" class="input" value="5" min="1" /></div>
-          <div class="field"><label>Your Offer ₹/unit</label><input id="sup-offer" type="number" class="input" value="200" min="1" /></div>
-        </div>
-        <div id="sup-reply" class="profit-preview good hidden"></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
-          <button id="btn-sup-neg" class="btn btn-secondary">💬 ${t("negotiate_price")}</button>
-          <button id="btn-sup-buy" class="btn btn-success">🛒 ${t("buy_stock")}</button>
-        </div>
-      `
-    );
-
-    let agreedUnitPrice = null;
-
-    const refreshInfo = () => {
+    openPanel("🚚 Wholesale Supplier Hub", "Compare MOQ, bulk discounts & negotiate!", `
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field"><label>Supplier</label><select id="sup-sel" class="select">${suppliers.map((s) => `<option value="${s.id}">${s.name} (Deliv ${fmt(s.delivery_charge)})</option>`).join("")}</select></div>
+        <div class="field"><label>Product</label><select id="sup-prod" class="select">${toyProducts.map((p) => `<option value="${p.id}">${p.icon} ${p.name} (${fmt(p.base_cost)})</option>`).join("")}</select></div>
+      </div>
+      <div id="sup-info" class="sub-card" style="margin-bottom:10px;"></div>
+      <div class="grid-2">
+        <div class="field"><label>Quantity</label><input id="sup-qty" type="number" class="input" value="5" min="1" /></div>
+        <div class="field"><label>Offer ₹/unit</label><input id="sup-offer" type="number" class="input" value="200" min="1" /></div>
+      </div>
+      <div id="sup-reply" class="muted hidden" style="padding:8px;border-radius:10px;background:#f0fdf4;margin-bottom:10px;font-weight:700;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="btn-sup-neg" class="btn btn-secondary btn-sm">💬 Negotiate</button>
+        <button id="btn-sup-buy" class="btn btn-success btn-sm">🛒 Buy Stock</button>
+      </div>
+    `);
+    const upd = () => {
       const sup = suppliers.find((s) => s.id === $("sup-sel").value);
       const prod = toyProducts.find((p) => p.id === $("sup-prod").value);
-      const qty = Math.max(1, Number($("sup-qty").value || sup.min_order_qty));
+      const qty = Math.max(1, Number($("sup-qty").value || 5));
       const base = Math.round(Number(prod.base_cost) * Number(sup.price_multiplier));
-      const discApplied = qty >= sup.bulk_discount_qty;
-      const quoted = discApplied ? Math.round(base * (1 - Number(sup.bulk_discount_pct) / 100)) : base;
-      if (agreedUnitPrice === null) $("sup-offer").value = quoted;
-      $("sup-card-info").innerHTML = `
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <div>
-            <strong>${sup.name}</strong> <span class="muted">(${sup.supplier_type.replace("_", " ")})</span>
-            <p class="muted" style="margin:4px 0;">"${sup.greeting}"</p>
-          </div>
-          <div style="text-align:right;font-size:12px;">
-            <div>MOQ: <strong>${sup.min_order_qty}</strong> • Bulk ${sup.bulk_discount_pct}% off at ${sup.bulk_discount_qty}+</div>
-            <div>Delivery: <strong>${fmt(sup.delivery_charge)}</strong> (${sup.delivery_days}d)</div>
-            <div>Quote: <strong>${fmt(quoted)}/unit</strong> ${discApplied ? "🎉 Bulk!" : ""}</div>
-          </div>
-        </div>
-      `;
+      const q = qty >= sup.bulk_discount_qty ? Math.round(base * (1 - Number(sup.bulk_discount_pct) / 100)) : base;
+      $("sup-offer").value = q;
+      $("sup-info").innerHTML = `<strong>${sup.name}</strong> • MOQ ${sup.min_order_qty} • Bulk ${sup.bulk_discount_pct}% at ${sup.bulk_discount_qty}+ • Quote: <strong>${fmt(q)}/unit</strong>`;
     };
-
-    ["sup-sel", "sup-prod", "sup-qty"].forEach((id) => $(id).addEventListener("change", () => {
-      agreedUnitPrice = null;
-      refreshInfo();
-    }));
-    refreshInfo();
-
+    ["sup-sel", "sup-prod", "sup-qty"].forEach((id) => $(id).addEventListener("change", upd));
+    upd();
     $("btn-sup-neg").addEventListener("click", async () => {
       try {
-        const res = await api("/suppliers/negotiate", {
-          method: "POST",
-          body: JSON.stringify({
-            player_id: state.playerId,
-            business_id: state.game.business.id,
-            supplier_id: $("sup-sel").value,
-            product_id: $("sup-prod").value,
-            quantity: Number($("sup-qty").value),
-            offer_unit_price: Number($("sup-offer").value),
-          }),
-        });
-        const box = $("sup-reply");
-        box.classList.remove("hidden");
-        box.className = `profit-preview ${res.decision === "accept" ? "good" : "bad"}`;
-        box.textContent = res.reply;
+        const res = await api("/suppliers/negotiate", { method: "POST", body: JSON.stringify({ player_id: state.playerId, business_id: state.game.business.id, supplier_id: $("sup-sel").value, product_id: $("sup-prod").value, quantity: Number($("sup-qty").value), offer_unit_price: Number($("sup-offer").value) }) });
+        $("sup-reply").classList.remove("hidden"); $("sup-reply").textContent = res.reply;
         VOICE.speak(res.reply, I18N.getLocale(), 0.92, 0.98);
-        if (res.decision === "accept") {
-          agreedUnitPrice = Number(res.agreed_unit_price);
-          $("sup-offer").value = agreedUnitPrice;
-        } else {
-          agreedUnitPrice = Number(res.counter_unit_price);
-          $("sup-offer").value = agreedUnitPrice;
-        }
-      } catch (err) {
-        toast(err.message, "bad");
-      }
+        $("sup-offer").value = res.decision === "accept" ? Number(res.agreed_unit_price) : Number(res.counter_unit_price);
+      } catch (err) { toast(err.message, "bad"); }
     });
-
     $("btn-sup-buy").addEventListener("click", async () => {
       try {
-        const priceToUse = Number($("sup-offer").value);
-        const res = await api("/suppliers/buy", {
-          method: "POST",
-          body: JSON.stringify({
-            player_id: state.playerId,
-            business_id: state.game.business.id,
-            supplier_id: $("sup-sel").value,
-            product_id: $("sup-prod").value,
-            quantity: Number($("sup-qty").value),
-            agreed_unit_price: priceToUse,
-            idempotency_key: `buy-${state.playerId}-${Date.now()}`,
-          }),
-        });
-        AUDIO.playBuy();
-        toast(`Stocked +${res.quantity_added}! Paid ${fmt(res.total_paid)}`, "good");
-        await refreshState();
-        openSuppliersPanel();
-      } catch (err) {
-        AUDIO.playSad();
-        toast(err.message, "bad");
-      }
+        const res = await api("/suppliers/buy", { method: "POST", body: JSON.stringify({ player_id: state.playerId, business_id: state.game.business.id, supplier_id: $("sup-sel").value, product_id: $("sup-prod").value, quantity: Number($("sup-qty").value), agreed_unit_price: Number($("sup-offer").value), idempotency_key: `buy-${Date.now()}` }) });
+        AUDIO.playBuy(); toast(`Stocked +${res.quantity_added}! Paid ${fmt(res.total_paid)}`, "good");
+        await refreshState(); openSuppliersPanel();
+      } catch (err) { AUDIO.playSad(); toast(err.message, "bad"); }
     });
   }
 
-  // ---------- Shop & Pricing ----------
   function openShopPanel() {
     const { inventory, business } = state.game;
-    openPanel(
-      `🧸 ${business.name}`,
-      "Manage inventory & set selling prices wisely — watch profit margins!",
-      `
-        <div class="grid-2">
-          ${inventory.map((i) => {
-            const prof = Number(i.unit_profit);
-            return `
-              <div class="sub-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <h4>${i.icon} ${i.name}</h4>
-                  <span class="mini-pill">Stock: ${i.quantity}</span>
-                </div>
-                <div class="muted" style="margin-bottom:8px;">
-                  Cost: ${fmt(i.avg_unit_cost)} + Pack: ${fmt(i.variable_expense)} • Suggested: ${fmt(i.suggested_price)}
-                </div>
-                <div style="display:flex;gap:8px;align-items:center;">
-                  <input class="input" style="padding:7px 10px;width:110px;" type="number" id="sp-${i.product_id}" value="${Number(i.selling_price)}" />
-                  <button class="btn btn-primary btn-sm" data-saveprice="${i.product_id}">Set ₹</button>
-                </div>
-                <div style="margin-top:6px;font-size:12px;" class="${prof >= 0 ? "positive" : "negative"}">
-                  ${prof >= 0 ? `Profit/unit: +${fmt(prof)} (${i.unit_margin_pct}%)` : `LOSS/unit: ${fmt(prof)}`}
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      `
-    );
-    document.querySelectorAll("[data-saveprice]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const pid = btn.dataset.saveprice;
-        const val = Number($(`sp-${pid}`).value);
-        try {
-          await api("/shop/price", {
-            method: "POST",
-            body: JSON.stringify({
-              business_id: state.game.business.id,
-              product_id: pid,
-              selling_price: val,
-            }),
-          });
-          AUDIO.playPop();
-          toast("Price updated!", "good");
-          await refreshState();
-          openShopPanel();
-        } catch (err) {
-          toast(err.message, "bad");
-        }
-      });
-    });
+    openPanel(`🧸 ${business.name}`, "Adjust prices & watch unit profit margins", `
+      <div class="grid-2">${inventory.map((i) => `
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;"><h4>${i.icon} ${i.name}</h4><span class="mini-pill">Stock: ${i.quantity}</span></div>
+          <div class="muted">Cost ${fmt(i.avg_unit_cost)} + Pack ${fmt(i.variable_expense)}</div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input class="input" style="width:100px;padding:6px;" type="number" id="sp-${i.product_id}" value="${Number(i.selling_price)}" />
+            <button class="btn btn-primary btn-sm" data-sp="${i.product_id}">Set ₹</button>
+          </div>
+          <div class="${Number(i.unit_profit) >= 0 ? "positive" : "negative"}" style="font-size:12px;margin-top:4px;">Profit/unit: ${fmt(i.unit_profit)} (${i.unit_margin_pct}%)</div>
+        </div>`).join("")}</div>`);
+    document.querySelectorAll("[data-sp]").forEach((b) => b.addEventListener("click", async () => {
+      await api("/shop/price", { method: "POST", body: JSON.stringify({ business_id: state.game.business.id, product_id: b.dataset.sp, selling_price: Number($(`sp-${b.dataset.sp}`).value) }) });
+      AUDIO.playPop(); toast("Price updated!", "good"); await refreshState(); openShopPanel();
+    }));
   }
 
-  // ---------- Financial Dashboard ----------
   function openFinancePanel() {
     const f = state.game.finance;
-    const maxBar = Math.max(100, Number(f.total_revenue), Number(f.total_cogs) + Number(f.total_expenses), Math.abs(Number(f.net_profit)));
-    const barH = (v) => Math.max(6, Math.round((Math.abs(Number(v)) / maxBar) * 100));
-
-    openPanel(
-      `📊 ${t("finances")} — Profit & Loss`,
-      "100% deterministic Decimal financial engine (separate from AI).",
-      `
-        <div class="grid-4" style="margin-bottom:12px;">
-          <div class="kpi-card"><div class="lbl">${t("cash")}</div><div class="val positive">${fmt(f.cash)}</div></div>
-          <div class="kpi-card"><div class="lbl">${t("net_worth")}</div><div class="val" style="color:var(--brand-blue)">${fmt(f.net_worth)}</div></div>
-          <div class="kpi-card"><div class="lbl">${t("revenue")}</div><div class="val">${fmt(f.total_revenue)}</div></div>
-          <div class="kpi-card"><div class="lbl">${t("net_profit")}</div><div class="val ${Number(f.net_profit) >= 0 ? "positive" : "negative"}">${fmt(f.net_profit)}</div></div>
-        </div>
-        <div class="grid-3" style="margin-bottom:12px;">
-          <div class="sub-card"><strong>Gross Profit:</strong> ${fmt(f.gross_profit)} (${f.gross_margin_pct}%)</div>
-          <div class="sub-card"><strong>Inventory Value:</strong> ${fmt(f.inventory_value)}</div>
-          <div class="sub-card"><strong>${t("tax")}:</strong> ${fmt(f.tax_paid)}</div>
-        </div>
-        <div class="sub-card" style="margin-bottom:14px;">
-          <h4 style="margin-bottom:8px;">Visual P&L Breakdown</h4>
-          <svg viewBox="0 0 360 125" style="width:100%;max-height:130px;">
-            <rect x="35" y="${105 - barH(f.total_revenue)}" width="62" height="${barH(f.total_revenue)}" rx="8" fill="#2563eb"/>
-            <text x="66" y="120" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Revenue</text>
-            <rect x="148" y="${105 - barH(Number(f.total_cogs) + Number(f.total_expenses))}" width="62" height="${barH(Number(f.total_cogs) + Number(f.total_expenses))}" rx="8" fill="#f59e0b"/>
-            <text x="179" y="120" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Costs</text>
-            <rect x="262" y="${105 - barH(f.net_profit)}" width="62" height="${barH(f.net_profit)}" rx="8" fill="${Number(f.net_profit) >= 0 ? "#16a34a" : "#dc2626"}"/>
-            <text x="293" y="120" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Net Profit</text>
-          </svg>
-        </div>
-        <h4 style="margin:0 0 6px;">${t("tx_history")}</h4>
-        <div style="max-height:220px;overflow-y:auto;">
-          <table class="tx-table">
-            <thead><tr><th>Day</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead>
-            <tbody>
-              ${f.transactions.map((tx) => `
-                <tr>
-                  <td>D${tx.day_number}</td>
-                  <td>${tx.tx_type}</td>
-                  <td>${tx.description}</td>
-                  <td class="${Number(tx.amount) >= 0 ? "positive" : "negative"}">${fmt(tx.amount)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      `
-    );
-  }
-
-  // ---------- Missions & Random Events ----------
-  function openMissionsPanel() {
-    const { missions, player } = state.game;
-    const lang = player.language_code;
-    const ev = state.pendingEvent || state.game.progress_stats.active_event;
-
-    openPanel(
-      `🎯 ${t("missions")}`,
-      "Complete smart business challenges to earn cash, reputation & skills!",
-      `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-          <span class="muted">Day ${player.day_number} • Daily shop rent: ${fmt(state.game.business.daily_rent)}</span>
-          <button id="btn-next-day" class="btn btn-secondary btn-sm">🌙 ${t("next_day")} (+ Event)</button>
-        </div>
-        ${ev ? `
-          <div class="sub-card" style="border:2px solid var(--brand-amber);background:#fffbeb;margin-bottom:14px;">
-            <h4>${ev.icon} ${ev.title[lang] || ev.title.en}</h4>
-            <p class="muted" style="margin:4px 0 10px;">${ev.description[lang] || ev.description.en}</p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${ev.choices.map((ch) => `<button class="btn btn-primary btn-sm" data-evid="${ev.id}" data-chid="${ch.id}">${ch.label[lang] || ch.label.en}</button>`).join("")}
-            </div>
-          </div>
-        ` : ""}
-        <div class="grid-2">
-          ${missions.map((m) => {
-            const pct = Math.min(100, Math.round((Number(m.progress) / Number(m.target)) * 100));
-            return `
-              <div class="sub-card">
-                <div style="display:flex;justify-content:space-between;gap:6px;">
-                  <h4>${m.title}</h4>
-                  <span class="mini-pill">+${fmt(m.reward_cash)}</span>
-                </div>
-                <p class="muted" style="margin:2px 0;">${m.description}</p>
-                <div class="prog-bar"><div class="prog-fill ${m.completed ? "" : "orange"}" style="width:${pct}%"></div></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;">
-                  <span>${Number(m.progress)} / ${Number(m.target)}</span>
-                  ${m.claimed ? `<span class="positive">✓ Claimed</span>` : m.completed ? `<button class="btn btn-success btn-sm" data-claim="${m.id}">Claim Reward</button>` : `<span class="muted">${m.skill_tag}</span>`}
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      `
-    );
-
-    $("btn-next-day").addEventListener("click", async () => {
-      try {
-        const res = await api(`/day/advance?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
-        const evNew = await api(`/events/next?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
-        state.pendingEvent = evNew;
-        if (evNew.weather === "rain" && window.MBE_SCENE) {
-          state.rainOn = true;
-          window.MBE_SCENE.setRain(true);
-        }
-        toast(`Day ${res.day_number}! Paid rent ${fmt(res.rent_paid)}. New event arrived!`, "warn");
-        await refreshState();
-        openMissionsPanel();
-      } catch (err) {
-        toast(err.message, "bad");
-      }
-    });
-
-    document.querySelectorAll("[data-claim]").forEach((b) => {
-      b.addEventListener("click", async () => {
-        try {
-          const res = await api("/missions/claim", {
-            method: "POST",
-            body: JSON.stringify({
-              player_id: state.playerId,
-              business_id: state.game.business.id,
-              mission_id: b.dataset.claim,
-            }),
-          });
-          AUDIO.playLevelUp();
-          toast(`Reward claimed: +${fmt(res.reward_cash)}!`, "good");
-          await refreshState();
-          openMissionsPanel();
-        } catch (err) {
-          toast(err.message, "bad");
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-chid]").forEach((b) => {
-      b.addEventListener("click", async () => {
-        try {
-          const res = await api("/events/resolve", {
-            method: "POST",
-            body: JSON.stringify({
-              player_id: state.playerId,
-              business_id: state.game.business.id,
-              event_id: b.dataset.evid,
-              choice_id: b.dataset.chid,
-            }),
-          });
-          state.pendingEvent = null;
-          AUDIO.playPop();
-          toast(res.outcome, "good");
-          await refreshState();
-          openMissionsPanel();
-        } catch (err) {
-          toast(err.message, "bad");
-        }
-      });
-    });
-  }
-
-  // ---------- More Hub ----------
-  function openMoreMenu() {
-    openPanel("✨ Explore Empire", "Academy, Upgrades, 7 Levels, Real Estate Preview, Parent Hub & Settings", `
-      <div class="grid-3">
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="academy"><div style="font-size:28px;">🎓</div><h4>${t("academy")}</h4><div class="muted">Short quizzes & skills</div></button>
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="rewards"><div style="font-size:28px;">🎁</div><h4>${t("rewards")}</h4><div class="muted">3D Upgrades & Luxury</div></button>
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="roadmap"><div style="font-size:28px;">🏙️</div><h4>${t("roadmap")}</h4><div class="muted">20 Businesses & Levels</div></button>
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="realestate"><div style="font-size:28px;">🏘️</div><h4>Real Estate</h4><div class="muted">Level 4 Preview</div></button>
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="parent"><div style="font-size:28px;">🛡️</div><h4>${t("parent_dash")}</h4><div class="muted">PIN-protected analytics</div></button>
-        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="settings"><div style="font-size:28px;">⚙️</div><h4>${t("settings")}</h4><div class="muted">Audio, Graphics, Voice</div></button>
+    openPanel("📊 Profit & Loss Dashboard", "Deterministic Decimal financial math", `
+      <div class="grid-4" style="margin-bottom:10px;">
+        <div class="kpi-card"><div class="lbl">Cash</div><div class="val positive">${fmt(f.cash)}</div></div>
+        <div class="kpi-card"><div class="lbl">Net Worth</div><div class="val" style="color:var(--brand-blue)">${fmt(f.net_worth)}</div></div>
+        <div class="kpi-card"><div class="lbl">Revenue</div><div class="val">${fmt(f.total_revenue)}</div></div>
+        <div class="kpi-card"><div class="lbl">Net Profit</div><div class="val ${Number(f.net_profit) >= 0 ? "positive" : "negative"}">${fmt(f.net_profit)}</div></div>
       </div>
-    `);
-    document.querySelectorAll("[data-go]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const g = btn.dataset.go;
-        if (g === "academy") openAcademyPanel();
-        else if (g === "rewards") openRewardsPanel();
-        else if (g === "roadmap") openRoadmapPanel();
-        else if (g === "realestate") openRealEstatePanel();
-        else if (g === "parent") openParentPanel();
-        else if (g === "settings") openSettingsPanel();
-      });
-    });
-  }
-
-  function openAcademyPanel() {
-    const done = new Set(state.game.progress_stats.completed_lessons || []);
-    const lessons = [
-      { id: "les_profit", title: "What is Profit?", body: "If you buy a teddy for ₹220, spend ₹12 packing, and sell it for ₹400 → Profit = ₹400 − ₹220 − ₹12 = ₹168!", q: "What is Profit when Revenue = ₹500 and Total Cost = ₹350?", opts: ["₹150", "₹850", "₹500"], ans: 0 },
-      { id: "les_discount", title: "Smart Discounts", body: "A huge discount can turn a profit into a loss! Always check Cost Price before saying yes to a bargainer.", q: "Should you give a ₹200 discount if your profit is only ₹120?", opts: ["No, you'll lose ₹80", "Yes, always say yes"], ans: 0 },
-      { id: "les_assets", title: "Business Upgrades vs Luxury", body: "A delivery bicycle helps you earn MORE money (productive asset). A jacket looks cool but reduces cash (luxury spending).", q: "Which is a productive business upgrade?", opts: ["Display Shelf", "Fancy Sunglasses"], ans: 0 },
-    ];
-    openPanel("🎓 Business Academy", "Learn by doing — earn skill points!", `
-      <div class="grid-2">
-        ${lessons.map((l) => `
-          <div class="sub-card">
-            <h4>${done.has(l.id) ? "✅" : "📘"} ${l.title}</h4>
-            <p class="muted">${l.body}</p>
-            <p style="font-size:13px;font-weight:700;margin:8px 0 6px;">Quiz: ${l.q}</p>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${l.opts.map((o, idx) => `<button class="btn btn-sm ${idx === l.ans ? "btn-ghost" : "btn-ghost"}" data-les="${l.id}" data-ok="${idx === l.ans}">${o}</button>`).join("")}
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    `);
-    document.querySelectorAll("[data-les]").forEach((b) => {
-      b.addEventListener("click", async () => {
-        if (b.dataset.ok === "true") {
-          await api("/academy/complete", {
-            method: "POST",
-            body: JSON.stringify({ player_id: state.playerId, lesson_id: b.dataset.les }),
-          });
-          AUDIO.playLevelUp();
-          toast("Correct! +Skills earned!", "good");
-          await refreshState();
-          openAcademyPanel();
-        } else {
-          AUDIO.playSad();
-          toast("Not quite — re-read the example and try again!", "warn");
-        }
-      });
-    });
+      <div style="max-height:240px;overflow-y:auto;">
+        <table class="tx-table"><thead><tr><th>Day</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead>
+          <tbody>${f.transactions.map((tx) => `<tr><td>D${tx.day_number}</td><td>${tx.tx_type}</td><td>${tx.description}</td><td class="${Number(tx.amount) >= 0 ? "positive" : "negative"}">${fmt(tx.amount)}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>`);
   }
 
   function openRewardsPanel() {
-    const owned = new Set(state.game.owned_rewards || []);
-    const { rewards } = state.catalog;
-    openPanel(`🎁 ${t("rewards")}`, "Productive upgrades appear right outside your 3D Toy Shop!", `
-      <div class="grid-2">
-        ${rewards.map((r) => `
-          <div class="sub-card" style="border:2px solid ${r.reward_type === "productive" ? "#bbf7d0" : "#fed7aa"}">
-            <div style="display:flex;justify-content:space-between;">
-              <h4>${r.icon} ${r.name}</h4>
-              <span class="mini-pill">${r.reward_type === "productive" ? t("productive") : t("luxury")}</span>
-            </div>
-            <div class="muted" style="margin:6px 0;">Cost: ${fmt(r.cost)} • +${r.reputation_bonus} Rep • Level ${r.level_required}+</div>
-            ${owned.has(r.id)
-              ? `<span class="positive">✓ Owned</span>`
-              : `<button class="btn btn-sm ${r.reward_type === "productive" ? "btn-success" : "btn-primary"}" data-buyrew="${r.id}" ${state.game.player.current_level < r.level_required ? "disabled" : ""}>Buy for ${fmt(r.cost)}</button>`}
-          </div>
-        `).join("")}
-      </div>
-    `);
-    document.querySelectorAll("[data-buyrew]").forEach((b) => {
-      b.addEventListener("click", async () => {
-        try {
-          await api("/rewards/buy", {
-            method: "POST",
-            body: JSON.stringify({
-              player_id: state.playerId,
-              business_id: state.game.business.id,
-              reward_id: b.dataset.buyrew,
-            }),
-          });
-          AUDIO.playLevelUp();
-          toast("Unlocked! Check your 3D Toy Shop!", "good");
-          await refreshState();
-          openRewardsPanel();
-        } catch (err) {
-          toast(err.message, "bad");
-        }
-      });
-    });
-  }
-
-  function openRoadmapPanel() {
-    const { levels, categories } = state.catalog;
-    const prog = state.game.progression;
-    openPanel("🏙️ 7-Level Empire Roadmap & 20 Industries", `Level ${prog.current_level} • Progress to Next: ${prog.progress_pct}%`, `
-      <div class="grid-2" style="margin-bottom:14px;">
-        ${levels.map((l) => `
-          <div class="sub-card" style="border:2px solid ${l.level === state.game.player.current_level ? "var(--brand-orange)" : "var(--border)"}">
-            <h4>L${l.level}: ${l.title}</h4>
-            <div class="muted">Target Net Worth: <strong>${fmt(l.required_net_worth)}</strong> • Rep ${l.required_reputation}+ • Missions ${l.required_missions}+</div>
-          </div>
-        `).join("")}
-      </div>
-      <h4>All 20 Business Categories (Phase 1 MVP: Toy Shop playable)</h4>
-      <div class="chip-row" style="margin-top:8px;">
-        ${categories.map((c) => `<span class="mini-pill" style="background:${c.is_mvp_playable ? "#bbf7d0" : "#e2e8f0"};">${c.is_mvp_playable ? "▶ " : "🔒 "}${c.name} (L${c.unlock_level})</span>`).join("")}
-      </div>
-    `);
-  }
-
-  function openRealEstatePanel() {
-    const props = state.catalog.properties || [];
-    openPanel("🏘️ Real Estate Market (Unlocks Level 4)", "Inspect locations, rental income & maintenance before investing!", `
-      <div class="grid-2">
-        ${props.map((pr) => `
-          <div class="sub-card">
-            <h4>${pr.name}</h4>
-            <div class="muted">Type: ${pr.property_type} • Location Score: ${pr.location_score}/100</div>
-            <div style="margin-top:6px;font-size:13px;">
-              Price: <strong>${fmt(pr.purchase_price)}</strong><br/>
-              Rent Income: <span class="positive">${fmt(pr.monthly_rent_income)}/mo</span> • Maintenance: ${fmt(pr.maintenance_cost)}/mo
-            </div>
-          </div>
-        `).join("")}
-      </div>
-      <p class="muted" style="margin-top:12px;">Reach Level 4 (Smart Investor — ₹5,00,000 net worth + strong reputation) to purchase & renovate properties!</p>
-    `);
-  }
-
-  function openParentPanel() {
-    if (!state.parentUnlocked) {
-      openPanel(`🛡️ ${t("parent_dash")}`, "Enter Parent PIN (default: 1234 if unchanged)", `
-        <div class="field"><label>Parent PIN</label><input id="p-pin-in" type="password" class="input" placeholder="1234" /></div>
-        <button id="p-pin-go" class="btn btn-primary">Unlock Dashboard</button>
-      `);
-      $("p-pin-go").addEventListener("click", () => {
-        state.parentUnlocked = true;
-        state.cachedPin = $("p-pin-in").value || "1234";
-        openParentPanel();
-      });
-      return;
-    }
-    const { skills, progress_stats, parent_controls, player } = state.game;
-    openPanel(`🛡️ ${t("parent_dash")}`, `Child: ${player.display_name} • Age Band: ${player.age_band}`, `
-      <div class="grid-3" style="margin-bottom:12px;">
-        <div class="kpi-card"><div class="lbl">Sales Completed</div><div class="val positive">${progress_stats.total_sales_count}</div></div>
-        <div class="kpi-card"><div class="lbl">Lessons Done</div><div class="val">${(progress_stats.completed_lessons || []).length}</div></div>
-        <div class="kpi-card"><div class="lbl">Walk-aways</div><div class="val">${progress_stats.total_walkaways}</div></div>
-      </div>
-      <h4 style="margin:0 0 8px;">11 Educational Skills</h4>
-      <div class="grid-2" style="margin-bottom:14px;">
-        ${skills.map((s) => `
-          <div class="sub-card" style="padding:10px;">
-            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-              <span>${s.skill_name.replace(/_/g, " ")}</span><span>${s.score}/100</span>
-            </div>
-            <div class="prog-bar"><div class="prog-fill" style="width:${s.score}%"></div></div>
-          </div>
-        `).join("")}
-      </div>
-      <div class="sub-card">
-        <h4>Safety & Play Controls</h4>
-        <div class="grid-2">
-          <div class="field"><label>Daily Play Limit (min)</label><input id="pc-max" type="number" class="input" value="${parent_controls.max_daily_minutes}" /></div>
-          <div class="field"><label>Age Difficulty</label>
-            <select id="pc-age" class="select">
-              <option value="8-10" ${player.age_band === "8-10" ? "selected" : ""}>8–10</option>
-              <option value="11-13" ${player.age_band === "11-13" ? "selected" : ""}>11–13</option>
-              <option value="14-16" ${player.age_band === "14-16" ? "selected" : ""}>14–16</option>
-            </select>
-          </div>
-        </div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;margin-bottom:10px;">
-          <input id="pc-voice" type="checkbox" ${parent_controls.voice_allowed ? "checked" : ""} /> Allow Microphone Voice Interaction
-        </label>
-        <button id="pc-save" class="btn btn-primary btn-sm">Save Parent Controls</button>
-      </div>
-    `);
-    $("pc-save").addEventListener("click", async () => {
+    const owned = new Set(getAllOwnedRewards());
+    openPanel("🏎️ City Motors & 3D Shop Upgrades", "Sports Cars, Bikes & Shop Upgrades appear directly in the 3D Open World!", `
+      <div class="grid-2">${state.catalog.rewards.map((r) => `
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;"><h4>${r.icon} ${r.name}</h4><span class="mini-pill">${r.reward_type}</span></div>
+          <div class="muted" style="margin:4px 0;">${fmt(r.cost)} • +${r.reputation_bonus} Rep</div>
+          ${owned.has(r.id) ? `<span class="positive">✓ Owned (Check 3D World!)</span>` : `<button class="btn btn-primary btn-sm" data-br="${r.id}">Buy ${fmt(r.cost)}</button>`}
+        </div>`).join("")}</div>`);
+    document.querySelectorAll("[data-br]").forEach((b) => b.addEventListener("click", async () => {
       try {
-        await api(`/players/${state.playerId}/parent-controls`, {
-          method: "PUT",
-          body: JSON.stringify({
-            parent_pin: state.cachedPin || "1234",
-            age_band: $("pc-age").value,
-            max_daily_minutes: Number($("pc-max").value),
-            voice_allowed: $("pc-voice").checked,
-          }),
-        });
-        toast("Parent controls updated!", "good");
-        await refreshState();
-      } catch (err) {
-        state.parentUnlocked = false;
-        toast(err.message, "bad");
-        openParentPanel();
-      }
-    });
+        await api("/rewards/buy", { method: "POST", body: JSON.stringify({ player_id: state.playerId, business_id: state.game.business.id, reward_id: b.dataset.br }) });
+        AUDIO.playLevelUp(); toast("Unlocked! Appeared in your 3D world!", "good");
+        await refreshState(); openRewardsPanel();
+      } catch (err) { toast(err.message, "bad"); }
+    }));
+  }
+
+  function openAcademyPanel() {
+    const lessons = [
+      { id: "les_profit", title: "Profit = Selling − Cost − Expense", q: "Buy ₹200, Pack ₹20, Sell ₹350 → Profit?", opts: ["₹130", "₹570"], ans: 0 },
+      { id: "les_assets", title: "Productive Upgrade vs Luxury", q: "Which helps your shop earn more?", opts: ["Display Shelf", "Fancy Sunglasses"], ans: 0 },
+    ];
+    openPanel("🎓 Business Academy", "Quick financial quizzes to boost your skills!", `<div class="grid-2">${lessons.map((l) => `
+      <div class="sub-card"><h4>${l.title}</h4><p class="muted">${l.q}</p>
+        <div style="display:flex;gap:6px;">${l.opts.map((o, i) => `<button class="btn btn-ghost btn-sm" data-les="${l.id}" data-ok="${i === l.ans}">${o}</button>`).join("")}</div>
+      </div>`).join("")}</div>`);
+    document.querySelectorAll("[data-les]").forEach((b) => b.addEventListener("click", async () => {
+      if (b.dataset.ok === "true") {
+        await api("/academy/complete", { method: "POST", body: JSON.stringify({ player_id: state.playerId, lesson_id: b.dataset.les }) });
+        AUDIO.playLevelUp(); toast("Correct! +Skills!", "good"); await refreshState();
+      } else toast("Try again!", "warn");
+    }));
+  }
+
+  function openMoreMenu() {
+    openPanel("✨ Explore MY BUSINESS EMPIRE", "Showroom, Academy, Parent Hub, Settings & New Game", `
+      <div class="grid-3">
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="rewards"><div style="font-size:26px;">🏎️</div><h4>Showroom & Gifts</h4></button>
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="academy"><div style="font-size:26px;">🎓</div><h4>Academy</h4></button>
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="stages"><div style="font-size:26px;">🏗️</div><h4>Stages</h4></button>
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="compete"><div style="font-size:26px;">🏆</div><h4>Compete (4P)</h4></button>
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="settings"><div style="font-size:26px;">⚙️</div><h4>Settings</h4></button>
+        <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="reset"><div style="font-size:26px;">🔄</div><h4>New Profile</h4></button>
+      </div>`);
+    document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+      const g = b.dataset.go;
+      if (g === "reset") { localStorage.removeItem(PLAYER_ID_KEY); localStorage.removeItem(META_KEY); window.location.reload(); }
+      else if (g === "settings") openSettingsPanel();
+      else handleRoute(g);
+    }));
   }
 
   function openSettingsPanel() {
     const s = state.game.settings;
-    openPanel(`⚙️ ${t("settings")}`, "Customize language, audio, graphics & voice", `
+    openPanel("⚙️ Settings", "Graphics quality, language & audio", `
       <div class="grid-2">
-        <div class="field"><label>Language</label>
-          <select id="st-lang" class="select">
-            <option value="en" ${s.language_code === "en" ? "selected" : ""}>English</option>
-            <option value="hi" ${s.language_code === "hi" ? "selected" : ""}>हिन्दी (Hindi)</option>
-            <option value="mr" ${s.language_code === "mr" ? "selected" : ""}>मराठी (Marathi)</option>
-          </select>
-        </div>
-        <div class="field"><label>3D Graphics Quality (Android Perf)</label>
-          <select id="st-gfx" class="select">
-            <option value="low" ${s.graphics_quality === "low" ? "selected" : ""}>Low (Battery Saver)</option>
-            <option value="medium" ${s.graphics_quality === "medium" ? "selected" : ""}>Medium (Balanced)</option>
-            <option value="high" ${s.graphics_quality === "high" ? "selected" : ""}>High (Crisp Shadows)</option>
-          </select>
-        </div>
+        <div class="field"><label>3D Graphics Quality</label><select id="st-gfx" class="select">
+          <option value="low" ${s.graphics_quality === "low" ? "selected" : ""}>Low (Smooth Phone FPS)</option>
+          <option value="medium" ${s.graphics_quality === "medium" ? "selected" : ""}>Medium</option>
+          <option value="high" ${s.graphics_quality === "high" ? "selected" : ""}>High (Best Shadows)</option>
+        </select></div>
         <div class="field"><label>SFX Volume (${s.sound_volume}%)</label><input id="st-sfx" type="range" min="0" max="100" value="${s.sound_volume}" style="width:100%" /></div>
-        <div class="field"><label>Music Volume (${s.music_volume}%)</label><input id="st-mus" type="range" min="0" max="100" value="${s.music_volume}" style="width:100%" /></div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px;margin:8px 0;">
-        <input id="st-voice" type="checkbox" ${s.voice_enabled ? "checked" : ""} /> Voice Interaction (STT & TTS)
-      </label>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px;margin:8px 0;">
-        <input id="st-cs" type="checkbox" ${s.code_switching_enabled ? "checked" : ""} /> Natural Code-Switching (Mix Hinglish/Marathi-English)
-      </label>
-      <div style="margin-top:14px;display:flex;gap:10px;justify-content:space-between;">
-        <button id="st-reset" class="btn btn-danger btn-sm">New Player Profile</button>
-        <button id="st-save" class="btn btn-primary">Save Settings</button>
-      </div>
+      <button id="st-save" class="btn btn-primary">Save Settings</button>
     `);
     $("st-save").addEventListener("click", async () => {
-      await api(`/players/${state.playerId}/settings`, {
-        method: "PUT",
-        body: JSON.stringify({
-          language_code: $("st-lang").value,
-          graphics_quality: $("st-gfx").value,
-          sound_volume: Number($("st-sfx").value),
-          music_volume: Number($("st-mus").value),
-          voice_enabled: $("st-voice").checked,
-          code_switching_enabled: $("st-cs").checked,
-        }),
-      });
-      toast("Settings saved!", "good");
-      await refreshState();
-      closePanel();
-    });
-    $("st-reset").addEventListener("click", () => {
-      localStorage.removeItem(PLAYER_ID_KEY);
-      window.location.reload();
+      await api(`/players/${state.playerId}/settings`, { method: "PUT", body: JSON.stringify({ graphics_quality: $("st-gfx").value, sound_volume: Number($("st-sfx").value) }) });
+      toast("Saved!", "good"); await refreshState(); closePanel();
     });
   }
 

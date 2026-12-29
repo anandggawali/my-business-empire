@@ -27,7 +27,7 @@ jobs:
       - name: Prepare static game site (exclude node_modules)
         run: |
           mkdir -p _site
-          cp -r game-3d/index.html game-3d/css game-3d/js _site/
+          cp -r game-3d/index.html game-3d/css game-3d/js game-3d/assets _site/
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

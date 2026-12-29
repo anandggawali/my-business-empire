@@ -2,18 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MY BUSINESS EMPIRE — 3D Business & Financial Literacy Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>MY BUSINESS EMPIRE — Realistic 3D Open-World Business Game</title>
   <link rel="stylesheet" href="./css/game.css" />
 </head>
 <body>
-  <!-- Live 3D Virtual City Canvas -->
+  <!-- Live Realistic 3D Open-World Canvas -->
   <div id="scene-container"></div>
 
   <!-- Splash Screen -->
   <div id="splash-screen" class="overlay-screen">
     <div class="splash-card glass-card">
-      <div class="brand-badge">3D EDUCATIONAL TYCOON</div>
+      <div class="brand-badge">3D OPEN-WORLD • 4-PLAYER COMPETITION</div>
       <h1 class="splash-title">MY BUSINESS<br/><span>EMPIRE</span></h1>
       <p class="splash-tagline">Start Small. Think Smart. Build Big.</p>
       <p class="splash-philosophy">"Don't just play to become rich. Play to learn how to build something valuable."</p>
@@ -26,7 +27,7 @@
         <button id="btn-continue-game" class="btn btn-secondary btn-lg hidden">Continue Game</button>
         <button id="btn-new-game" class="btn btn-primary btn-lg">Start New Empire</button>
       </div>
-      <div id="splash-ai-status" class="ai-badge-pill">Checking server...</div>
+      <div id="splash-ai-status" class="ai-badge-pill">Ready</div>
     </div>
   </div>
 
@@ -42,17 +43,20 @@
     </div>
   </div>
 
-  <!-- Main In-Game HUD -->
+  <!-- Main Open-World HUD (Landscape + Portrait Optimized) -->
   <div id="game-hud" class="hidden">
     <header class="hud-top">
       <div class="hud-stats">
         <div class="stat-pill cash"><span class="stat-lbl" data-i18n="cash">Cash</span><strong id="hud-cash">₹5,000</strong></div>
         <div class="stat-pill nw"><span class="stat-lbl" data-i18n="net_worth">Net Worth</span><strong id="hud-nw">₹5,000</strong></div>
-        <div class="stat-pill rep"><span class="stat-lbl" data-i18n="reputation">Rep</span><strong id="hud-rep">★ 65</strong></div>
-        <div class="stat-pill lvl"><span id="hud-level">L1</span> • <span id="hud-day">Day 1</span></div>
+        <div class="stat-pill rep"><strong id="hud-rep">★ 65</strong></div>
+        <div class="stat-pill trophy" id="hud-trophy-pill" title="Business King Trophies">🏆 <strong id="hud-trophies">0</strong></div>
+        <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-day">D1</span></div>
       </div>
       <div class="hud-right">
-        <span id="hud-ai-badge" class="ai-badge-pill mock">Dev Dialogue Mode</span>
+        <button id="btn-drive-toggle" class="icon-btn drive-btn hidden" title="Drive Sports Car">🚗 Drive</button>
+        <span id="hud-ai-badge" class="ai-badge-pill mock">Rule-Based</span>
+        <button id="btn-landscape" class="icon-btn" title="Fullscreen Landscape Mode">⛶</button>
         <button id="btn-time-toggle" class="icon-btn" title="Day / Sunset / Night">☀️</button>
         <button id="btn-weather-toggle" class="icon-btn" title="Toggle Rain">🌦️</button>
         <select id="hud-lang-select" class="hud-select" aria-label="Language">
@@ -60,37 +64,84 @@
           <option value="hi">हिं</option>
           <option value="mr">मर</option>
         </select>
-        <button id="btn-save-top" class="icon-btn" title="Save">💾</button>
       </div>
     </header>
 
-    <div class="shop-banner" id="hud-shop-banner">
-      <span id="hud-shop-name">Wonder Toy Shop</span>
-      <span id="hud-stock-badge" class="mini-pill">Stock: 0</span>
+    <!-- Left Compact Daily Challenge & Rank Card -->
+    <div class="daily-hud-card" id="daily-hud-card">
+      <div class="daily-top">
+        <span id="daily-title">🎯 Daily Target</span>
+        <strong id="daily-progress-txt">₹0 / ₹1,200</strong>
+      </div>
+      <div class="prog-bar mini"><div id="daily-prog-fill" class="prog-fill orange" style="width:0%"></div></div>
+      <div class="daily-foot">
+        <span id="daily-prize-lbl">🎁 Gift: 🚗 Sports Car + ₹1,000</span>
+        <span id="rank-mini-badge" class="rank-chip">#2</span>
+      </div>
     </div>
 
-    <div class="hint-chip" id="hud-controls-hint" data-i18n="controls_hint">WASD / Arrows / Joystick to walk • Click buildings to interact</div>
-
-    <!-- Floating Customer Arrival Alert -->
+    <!-- Floating Customer Arrival Callout -->
     <button id="customer-callout" class="customer-callout hidden">
       <span class="pulse-dot"></span>
       <span id="customer-callout-text">Customer Waiting!</span>
     </button>
 
-    <!-- Touch Virtual Joystick (Mobile / Android Friendly) -->
+    <!-- Touch Virtual Joystick -->
     <div id="joystick-zone" class="joystick-zone" aria-label="Movement Joystick">
       <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
-    <!-- Bottom Navigation Dock -->
+    <!-- Bottom Action Dock -->
     <nav class="hud-dock">
-      <button class="dock-btn accent" data-panel="customer"><span class="dock-ico">🗣️</span><span data-i18n="serve_customer">Customer</span></button>
+      <button class="dock-btn accent" data-panel="customer"><span class="dock-ico">🗣️</span><span data-i18n="serve_customer">Talk</span></button>
+      <button class="dock-btn" data-panel="compete"><span class="dock-ico">🏆</span><span>Compete</span></button>
+      <button class="dock-btn" data-panel="stages"><span class="dock-ico">🏗️</span><span>Stages</span></button>
       <button class="dock-btn" data-panel="suppliers"><span class="dock-ico">🚚</span><span data-i18n="suppliers">Suppliers</span></button>
       <button class="dock-btn" data-panel="shop"><span class="dock-ico">🧸</span><span data-i18n="shop_prices">Shop</span></button>
-      <button class="dock-btn" data-panel="finances"><span class="dock-ico">📊</span><span data-i18n="finances">Finances</span></button>
-      <button class="dock-btn" data-panel="missions"><span class="dock-ico">🎯</span><span data-i18n="missions">Missions</span></button>
+      <button class="dock-btn" data-panel="finances"><span class="dock-ico">📊</span><span data-i18n="finances">P&L</span></button>
       <button class="dock-btn" data-panel="more"><span class="dock-ico">✨</span><span data-i18n="more">More</span></button>
     </nav>
+  </div>
+
+  <!-- GTA / Car-Sale Style Cinematic In-World Talking Overlay (NO giant white box covering 3D!) -->
+  <div id="talk-overlay" class="talk-overlay hidden">
+    <div class="talk-top-bar">
+      <div class="speaker-pill">
+        <span id="talk-avatar-icon" class="spk-ico">🧑</span>
+        <div>
+          <strong id="talk-name">Aarav</strong>
+          <div id="talk-sub-meta" class="spk-meta">Bargainer • Wants 1x RC Car</div>
+        </div>
+      </div>
+      <div class="talk-right-meta">
+        <span id="talk-stock-pill" class="mini-pill">Stock: 2</span>
+        <span id="talk-profit-pill" class="profit-chip good">Profit +₹160</span>
+        <button id="talk-close" class="close-btn dark" aria-label="Exit Conversation">✕</button>
+      </div>
+    </div>
+
+    <div class="talk-bottom-deck">
+      <div class="subtitle-box">
+        <span id="talk-wave" class="voice-wave"><span></span><span></span><span></span></span>
+        <p id="talk-caption">"Hello! I want this toy — what's your best price?"</p>
+      </div>
+      <div id="talk-tip-line" class="talk-tip"></div>
+
+      <div class="talk-quick-row" id="talk-quick-row"></div>
+
+      <div class="talk-controls">
+        <button id="talk-mic-btn" class="mic-btn">🎤 Speak</button>
+        <input id="talk-offer-input" type="number" class="talk-num-input" placeholder="₹" min="1" />
+        <button id="talk-counter-btn" class="btn btn-primary btn-sm">Say Offer ₹</button>
+        <button id="talk-accept-btn" class="btn btn-success btn-sm">🤝 Deal!</button>
+        <button id="talk-type-toggle" class="btn btn-ghost btn-sm dark">⌨️</button>
+      </div>
+
+      <div id="talk-type-row" class="talk-type-row hidden">
+        <input id="talk-msg-input" class="talk-text-input" placeholder="Say something like '₹380 final price' or ask about quality" />
+        <button id="talk-send-btn" class="btn btn-secondary btn-sm">Send</button>
+      </div>
+    </div>
   </div>
 
   <!-- Active Feature Modal -->
@@ -107,14 +158,26 @@
     </div>
   </div>
 
+  <!-- Celebration Ceremony Overlay (Daily Prize / Stage Up / Business King Trophy) -->
+  <div id="celebration-overlay" class="overlay-screen hidden">
+    <div class="modal-card celebration-card">
+      <div id="celeb-emoji" class="celeb-emoji">🏆</div>
+      <h2 id="celeb-title">BUSINESS KING OF THE DAY!</h2>
+      <p id="celeb-body" class="muted" style="font-size:14px;"></p>
+      <div id="celeb-prize" class="celeb-prize-box"></div>
+      <button id="celeb-ok" class="btn btn-primary btn-lg" style="margin-top:16px;">Awesome! 🎉</button>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Load scripts with relative paths (works on both FastAPI and GitHub Pages!) -->
+  <!-- Relative paths work identically on FastAPI and GitHub Pages! -->
   <script src="./js/config.js"></script>
   <script src="./js/i18n.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/voice.js"></script>
+  <script src="./js/multiplayer.js"></script>
   <script src="./js/local-backend.js"></script>
   <script type="module" src="./js/scene3d.js"></script>
   <script src="./js/app.js"></script>

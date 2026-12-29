@@ -1,36 +1,39 @@
-// Multilingual Voice Interaction Layer (Web Speech API STT + TTS with safe text fallback).
-// Zero voice recordings are ever saved or transmitted to our database.
+// Multilingual Voice Interaction Layer with Real-Time Lip-Sync Callbacks (Web Speech API STT + TTS)
 window.MBE_VOICE = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
   let listening = false;
   let enabled = true;
+  let lipTimer = null;
 
-  function isSupportedSTT() {
-    return Boolean(SR);
-  }
-
-  function isSupportedTTS() {
-    return Boolean(window.speechSynthesis);
-  }
-
-  function setEnabled(val) {
-    enabled = Boolean(val);
-    if (!enabled) stopAll();
-  }
+  function isSupportedSTT() { return Boolean(SR); }
+  function isSupportedTTS() { return Boolean(window.speechSynthesis); }
+  function setEnabled(val) { enabled = Boolean(val); if (!enabled) stopAll(); }
 
   function stopAll() {
-    try {
-      if (recognition && listening) recognition.stop();
-    } catch (_) {}
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-    } catch (_) {}
+    clearTimeout(lipTimer);
+    if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+    try { if (recognition && listening) recognition.stop(); } catch (_) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
     listening = false;
   }
 
-  function speak(text, locale = "en-IN", pitch = 1.0, rate = 1.0) {
-    if (!enabled || !isSupportedTTS() || !text) return;
+  function speak(text, locale = "en-IN", pitch = 1.0, rate = 1.0, callbacks = {}) {
+    clearTimeout(lipTimer);
+    if (!text) return;
+    // Always animate lip-sync for ~duration even if browser blocks audio autoplay!
+    const estMs = Math.max(1200, Math.min(6500, text.length * 68));
+    if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(true);
+    if (callbacks.onStart) callbacks.onStart();
+
+    if (!enabled || !isSupportedTTS()) {
+      lipTimer = setTimeout(() => {
+        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+        if (callbacks.onEnd) callbacks.onEnd();
+      }, estMs);
+      return;
+    }
+
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
@@ -43,23 +46,35 @@ window.MBE_VOICE = (() => {
         voices.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ||
         voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
       if (match) utter.voice = match;
+
+      utter.onend = () => {
+        clearTimeout(lipTimer);
+        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+        if (callbacks.onEnd) callbacks.onEnd();
+      };
+      utter.onerror = () => {
+        clearTimeout(lipTimer);
+        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+        if (callbacks.onEnd) callbacks.onEnd();
+      };
+      // Safety fallback in case a mobile browser skips onend
+      lipTimer = setTimeout(() => {
+        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+        if (callbacks.onEnd) callbacks.onEnd();
+      }, estMs + 1500);
       window.speechSynthesis.speak(utter);
-    } catch (_) {}
+    } catch (_) {
+      lipTimer = setTimeout(() => {
+        if (window.MBE_SCENE) window.MBE_SCENE.setCustomerTalking(false);
+        if (callbacks.onEnd) callbacks.onEnd();
+      }, estMs);
+    }
   }
 
   function startListening({ locale = "en-IN", onResult, onState, onError }) {
-    if (!enabled) {
-      if (onError) onError("voice_disabled");
-      return;
-    }
-    if (!isSupportedSTT()) {
-      if (onError) onError("unsupported");
-      return;
-    }
-    if (listening) {
-      try { recognition.stop(); } catch (_) {}
-      return;
-    }
+    if (!enabled) { if (onError) onError("voice_disabled"); return; }
+    if (!isSupportedSTT()) { if (onError) onError("unsupported"); return; }
+    if (listening) { try { recognition.stop(); } catch (_) {} return; }
     try {
       recognition = new SR();
       recognition.lang = locale;
@@ -67,20 +82,9 @@ window.MBE_VOICE = (() => {
       recognition.maxAlternatives = 1;
       listening = true;
       if (onState) onState(true);
-
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        if (onResult) onResult(transcript);
-      };
-      recognition.onerror = (ev) => {
-        listening = false;
-        if (onState) onState(false);
-        if (onError) onError(ev.error || "mic_error");
-      };
-      recognition.onend = () => {
-        listening = false;
-        if (onState) onState(false);
-      };
+      recognition.onresult = (event) => { if (onResult) onResult(event.results[0][0].transcript); };
+      recognition.onerror = (ev) => { listening = false; if (onState) onState(false); if (onError) onError(ev.error || "mic_error"); };
+      recognition.onend = () => { listening = false; if (onState) onState(false); };
       recognition.start();
     } catch (err) {
       listening = false;
