@@ -138,7 +138,7 @@
     const nw = Number(state.game.finance.net_worth || 5000);
     MP.publishState({
       id: state.playerId, name: state.game.player.display_name, shop_name: state.game.business.name,
-      color: av.accent, x, z: y, rot: dir,
+      color: av.accent, avatarId: av.id, img: av.img, x, z: y, rot: dir,
       daily_sales: state.meta.dailySales || 0, net_worth: nw,
       trophies: state.meta.trophies || 0, stage: computeStage(nw),
     });
@@ -269,8 +269,16 @@
       if (!sc) return;
       state.driving = sc.setDriving(!state.driving);
       $("btn-drive-toggle").textContent = state.driving ? "🚶 Walk" : "🚗 Drive";
-      toast(state.driving ? "Driving your 3D Sports Car! Use WASD / Joystick!" : "Walking on foot.", "good");
+      toast(state.driving ? "Driving your 3D Sports Car! WASD to drive, H to honk!" : "Walking on foot.", "good");
     });
+    const hornBtn = $("btn-horn");
+    if (hornBtn) {
+      hornBtn.addEventListener("click", () => {
+        const sc = getScene();
+        if (sc && sc.honkHorn) sc.honkHorn();
+        else AUDIO.playHorn();
+      });
+    }
 
     $("hud-lang-select").addEventListener("change", async (e) => {
       I18N.setLang(e.target.value);
@@ -499,7 +507,7 @@
     const av = DATA.getAvatar(state.meta.avatarId);
     MP.joinRoom("EMPIRE", {
       id: state.playerId, name: state.game.player.display_name, shop_name: state.game.business.name,
-      color: av.accent, x: 50, z: 74, rot: 1,
+      color: av.accent, avatarId: av.id, img: av.img, x: 50, z: 74, rot: 1,
       daily_sales: state.meta.dailySales || 0, net_worth: Number(state.game.finance.net_worth || 5000),
       trophies: state.meta.trophies || 0, stage: computeStage(Number(state.game.finance.net_worth || 5000)),
     });

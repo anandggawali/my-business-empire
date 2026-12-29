@@ -65,6 +65,14 @@ window.MBE_AUDIO = (() => {
     notes.forEach((n, i) => playTone(n, 0.22, "triangle", 0.16, i * 0.1));
   }
 
+  function playHorn() {
+    // Classic warm dual-tone city car horn ("beep-beep!")
+    playTone(392.0, 0.14, "sawtooth", 0.09, 0);
+    playTone(493.88, 0.14, "sawtooth", 0.07, 0);
+    playTone(392.0, 0.18, "sawtooth", 0.09, 0.20);
+    playTone(493.88, 0.18, "sawtooth", 0.07, 0.20);
+  }
+
   function startMusic() {
     if (musicTimer) return;
     const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
@@ -93,5 +101,5 @@ window.MBE_AUDIO = (() => {
     musicVol = Math.max(0, Math.min(1, musPct / 100));
   }
 
-  return { unlock, playCashRegister, playBuy, playPop, playSad, playLevelUp, setVolumes };
+  return { unlock, playCashRegister, playBuy, playPop, playSad, playLevelUp, playHorn, setVolumes };
 })();

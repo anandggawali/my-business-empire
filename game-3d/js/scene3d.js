@@ -144,9 +144,17 @@ class BusinessCity3D {
     this._box(7.0, 0.08, 150, 0xffffff, -21, 0.03, 0, this.scene, { map: roadTexV, cast: false });
     this._box(7.0, 0.08, 150, 0xffffff, 22, 0.03, 0, this.scene, { map: roadTexV, cast: false });
 
-    // Lane dashes + crosswalks
+    // Lane dashes + crosswalks (horizontal boulevard + vertical cross avenues)
     for (let x = -60; x <= 60; x += 5) {
-      this._box(2.2, 0.02, 0.24, 0xfde047, x, 0.085, 9.2, this.scene, { cast: false });
+      if (Math.abs(x + 21) > 4.2 && Math.abs(x - 22) > 4.2) {
+        this._box(2.2, 0.02, 0.24, 0xfde047, x, 0.085, 9.2, this.scene, { cast: false });
+      }
+    }
+    for (let z = -45; z <= 45; z += 5) {
+      if (Math.abs(z - 9.2) > 4.6) {
+        this._box(0.22, 0.02, 2.2, 0xfde047, -21, 0.085, z, this.scene, { cast: false });
+        this._box(0.22, 0.02, 2.2, 0xfde047, 22, 0.085, z, this.scene, { cast: false });
+      }
     }
     for (let i = -3; i <= 3; i++) {
       this._box(0.55, 0.02, 5.8, 0xf8fafc, i * 1.1, 0.085, 9.2, this.scene, { cast: false });
@@ -236,10 +244,22 @@ class BusinessCity3D {
     [[-16.5, 5.2], [-4.8, 5.2], [4.8, 5.2], [16.5, 5.2], [-16.5, 13.4], [16.5, 13.4]].forEach(([x, z]) => this._buildStreetLamp(x, z));
     [[-26, 4], [-26, 15], [26, 4], [26, 14], [-5, 22], [5, 22], [-34, 15], [34, -14], [-14, -14], [14, -14]].forEach(([x, z], i) => this._buildTree(x, z, 0.9 + (i % 3) * 0.22));
 
-    // Moving realistic traffic cars
-    this.cars.push(this._buildGlossyCar(0xef4444, -36, 7.6, 1, 6.0));
-    this.cars.push(this._buildGlossyCar(0xfacc15, 28, 10.8, -1, 5.2));
-    this.cars.push(this._buildGlossyCar(0x38bdf8, -10, 10.8, -1, 7.0));
+    // Real-time diverse Indian city traffic across horizontal boulevard & vertical cross avenues
+    this.vehicleHeadBeams = [];
+    this.vehicleHeadMats = [];
+    // Horizontal boulevard — eastbound (z=7.6)
+    this.cars.push(this._buildVehicle("sports", 0xef4444, -36, 7.6, "x", 1, 7.2));
+    this.cars.push(this._buildVehicle("taxi", 0x111827, -14, 7.6, "x", 1, 5.4));
+    this.cars.push(this._buildVehicle("van", 0xf8fafc, 10, 7.6, "x", 1, 4.7));
+    // Horizontal boulevard — westbound (z=10.8)
+    this.cars.push(this._buildVehicle("auto", 0x16a34a, 34, 10.8, "x", -1, 4.5));
+    this.cars.push(this._buildVehicle("suv", 0x2563eb, 6, 10.8, "x", -1, 6.0));
+    this.cars.push(this._buildVehicle("sports", 0xe2e8f0, -24, 10.8, "x", -1, 7.6));
+    // West vertical avenue (x=-21)
+    this.cars.push(this._buildVehicle("suv", 0xf97316, -19.2, 24, "z", -1, 5.5));
+    // East vertical avenue (x=22)
+    this.cars.push(this._buildVehicle("auto", 0x15803d, 20.2, -22, "z", 1, 4.8));
+    this.cars.push(this._buildVehicle("van", 0xe0f2fe, 23.8, 28, "z", -1, 5.1));
   }
 
   _buildHeroShop() {
@@ -276,18 +296,18 @@ class BusinessCity3D {
 
     // === ALWAYS-VISIBLE 3D PRODUCT SHOWCASE COUNTER & SHOP WINDOW DISPLAY ===
     this.shopProductMeshes = {};
-    // Warm wooden storefront display rack
-    this._box(5.6, 0.52, 0.72, 0x92400e, 0, 0.26, 3.05, g);
-    this._box(5.75, 0.08, 0.82, 0xd97706, 0, 0.54, 3.05, g);
+    // Warm wooden storefront display rack (all 8 products clearly visible!)
+    this._box(5.9, 0.52, 0.78, 0x92400e, 0, 0.26, 3.05, g);
+    this._box(6.05, 0.08, 0.88, 0xd97706, 0, 0.54, 3.05, g);
     const prodSlots = [
-      ["rc_car", -2.2, 0.72, 3.05],
-      ["teddy_bear", -1.4, 0.78, 3.05],
-      ["blocks_set", -0.65, 0.72, 3.05],
-      ["mini_robot", 0.65, 0.82, 3.05],
-      ["cricket_set", 1.4, 0.82, 3.05],
-      ["art_kit", 2.15, 0.72, 3.05],
-      ["puzzle_board", -2.0, 1.38, 2.3],
-      ["color_pencils", 2.0, 1.38, 2.3],
+      ["rc_car", -2.52, 0.72, 3.05],
+      ["teddy_bear", -1.80, 0.78, 3.05],
+      ["blocks_set", -1.10, 0.72, 3.05],
+      ["puzzle_board", -0.42, 0.72, 3.05],
+      ["mini_robot", 0.42, 0.82, 3.05],
+      ["cricket_set", 1.10, 0.82, 3.05],
+      ["art_kit", 1.80, 0.72, 3.05],
+      ["color_pencils", 2.52, 0.74, 3.05],
     ];
     prodSlots.forEach(([pid, px, py, pz]) => {
       const m = this._make3DProduct(pid);
@@ -494,45 +514,223 @@ class BusinessCity3D {
   }
 
   _buildGlossyCar(color, x, z, dir, speed, parent = this.scene) {
+    return this._buildVehicle("sports", color, x, z, "x", dir, speed, parent);
+  }
+
+  _buildVehicle(type, color, x, z, axis = "x", dir = 1, speed = 5.5, parent = this.scene) {
     const g = new THREE.Group();
-    const paint = this._mat(color, 0.16, 0.78);
-    // Low sporty chassis
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.62, 1.56), paint);
-    body.position.y = 0.52; body.castShadow = true; g.add(body);
-    // Aerodynamic cabin
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 1.36), this._mat(0x0f172a, 0.1, 0.8));
-    cabin.position.set(-0.22, 1.02, 0); cabin.castShadow = true; g.add(cabin);
-    // Rear spoiler
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 1.48), paint);
-    wing.position.set(-1.38, 1.04, 0); g.add(wing);
-    // Headlights & Taillights
-    const headL = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 1.4);
-    const tailL = this._mat(0xef4444, 0.1, 0.1, null, 0xdc2626, 1.2);
-    this._box(0.08, 0.18, 0.38, 0xffffff, 1.61, 0.56, -0.45, g, { emissive: 0xfef08a, ei: 1.4, cast: false });
-    this._box(0.08, 0.18, 0.38, 0xffffff, 1.61, 0.56, 0.45, g, { emissive: 0xfef08a, ei: 1.4, cast: false });
-    this._box(0.08, 0.16, 0.42, 0xef4444, -1.61, 0.56, -0.45, g, { emissive: 0xdc2626, ei: 1.2, cast: false });
-    this._box(0.08, 0.16, 0.42, 0xef4444, -1.61, 0.56, 0.45, g, { emissive: 0xdc2626, ei: 1.2, cast: false });
-    // Wheels with rims
+    const chassis = new THREE.Group();
+    g.add(chassis);
+    const paint = this._mat(color, 0.16, 0.72);
+    const glassMat = this._mat(0x0f172a, 0.08, 0.88, null, 0x38bdf8, 0.08);
+    const chromeMat = this._mat(0xe2e8f0, 0.18, 0.92);
+    const tireMat = this._mat(0x111827, 0.88, 0.05);
+    const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.9);
+    const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.55);
+    if (!this.vehicleHeadBeams) this.vehicleHeadBeams = [];
+    if (!this.vehicleHeadMats) this.vehicleHeadMats = [];
+    this.vehicleHeadMats.push(headMat);
+
     const wheels = [];
-    for (const wx of [-1.02, 1.02]) {
-      for (const wz of [-0.78, 0.78]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 16), this._mat(0x111827, 0.85));
-        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.32, wz);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 10), this._mat(0xe2e8f0, 0.2, 0.9));
-        w.add(rim); g.add(w); wheels.push(w);
+    const frontWheels = [];
+    const addWheel = (wx, wz, r = 0.32, w = 0.24, isFront = false) => {
+      const wg = new THREE.Group();
+      wg.position.set(wx, r, wz);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), tireMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.castShadow = true;
+      wg.add(wheel);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 10), chromeMat);
+      rim.rotation.x = Math.PI / 2;
+      wg.add(rim);
+      // Alloy spokes so wheel spin reads clearly in real time!
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.0, r * 0.16, w + 0.03), tireMat);
+      wg.add(spoke);
+      const spoke2 = spoke.clone();
+      spoke2.rotation.z = Math.PI / 2;
+      wg.add(spoke2);
+      g.add(wg);
+      wheels.push(wg);
+      if (isFront) frontWheels.push(wg);
+    };
+
+    const addLights = (fx, bx, ly, lzOff, singleFront = false) => {
+      if (singleFront) {
+        const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), headMat);
+        hl.rotation.z = Math.PI / 2; hl.position.set(fx, ly, 0); chassis.add(hl);
+      } else {
+        for (const sz of [-lzOff, lzOff]) {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.34), headMat);
+          hl.position.set(fx, ly, sz); chassis.add(hl);
+        }
       }
+      for (const sz of [-lzOff * 0.95, lzOff * 0.95]) {
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.34), brakeMat);
+        bl.position.set(bx, ly, sz); chassis.add(bl);
+      }
+      // Subtle warm headlight light-cone projected onto the road ahead (turned on at sunset/night)
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(singleFront ? 0.95 : 1.45, 4.4, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.19, side: THREE.DoubleSide, depthWrite: false })
+      );
+      cone.rotation.z = Math.PI / 2;
+      cone.scale.set(0.32, 1, 1);
+      cone.position.set(fx + 2.25, 0.34, 0);
+      cone.visible = this.timeMode > 0;
+      g.add(cone);
+      this.vehicleHeadBeams.push(cone);
+    };
+
+    let halfLen = 1.65;
+    if (type === "auto") {
+      // Classic Indian green & yellow 3-wheel Auto-Rickshaw!
+      halfLen = 1.2;
+      const green = this._mat(0x16a34a, 0.32, 0.25);
+      const yellow = this._mat(0xfacc15, 0.38, 0.18);
+      this._box(2.15, 0.62, 1.32, 0x16a34a, 0, 0.56, 0, chassis);
+      // Curved front nose
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 1.1), green);
+      nose.position.set(1.02, 0.54, 0); chassis.add(nose);
+      // Yellow open canopy roof
+      this._box(1.9, 0.18, 1.28, 0xfacc15, -0.1, 1.62, 0, chassis);
+      const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.88, 12, 1, false, 0, Math.PI), yellow);
+      roofCap.rotation.z = Math.PI / 2; roofCap.rotation.x = Math.PI; roofCap.scale.set(0.28, 1, 1);
+      roofCap.position.set(-0.1, 1.7, 0); chassis.add(roofCap);
+      // Windshield + pillars
+      this._box(0.08, 0.62, 1.12, 0x0f172a, 0.85, 1.22, 0, chassis, { rough: 0.1, metal: 0.7 });
+      this._box(0.08, 0.78, 0.08, 0x1e293b, 0.82, 1.22, -0.58, chassis);
+      this._box(0.08, 0.78, 0.08, 0x1e293b, 0.82, 1.22, 0.58, chassis);
+      this._box(0.08, 0.78, 0.08, 0x1e293b, -0.95, 1.22, -0.58, chassis);
+      this._box(0.08, 0.78, 0.08, 0x1e293b, -0.95, 1.22, 0.58, chassis);
+      // Rear yellow hood strip
+      this._box(0.14, 0.68, 1.26, 0xfacc15, -1.04, 1.18, 0, chassis);
+      addWheel(0.88, 0, 0.25, 0.2, true);
+      addWheel(-0.74, -0.68, 0.27, 0.22, false);
+      addWheel(-0.74, 0.68, 0.27, 0.22, false);
+      addLights(1.26, -1.12, 0.58, 0.42, true);
+    } else if (type === "taxi") {
+      // Iconic Mumbai Kaali-Peeli Black & Yellow Taxi!
+      halfLen = 1.65;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.64, 1.58), this._mat(0x111827, 0.22, 0.65));
+      body.position.y = 0.58; body.castShadow = true; chassis.add(body);
+      // Yellow upper cabin + roof
+      this._box(1.88, 0.56, 1.40, 0xfacc15, -0.1, 1.16, 0, chassis);
+      // Tinted windows
+      this._box(1.66, 0.38, 1.44, 0x0f172a, -0.1, 1.12, 0, chassis, { rough: 0.08, metal: 0.85 });
+      // Yellow bumper stripes & TAXI roof topper
+      this._box(3.32, 0.14, 1.62, 0xfacc15, 0, 0.36, 0, chassis);
+      this._box(0.45, 0.2, 0.72, 0xfde047, -0.1, 1.54, 0, chassis, { emissive: 0xf59e0b, ei: 0.9, cast: false });
+      // Side mirrors
+      this._box(0.14, 0.12, 0.22, 0xfacc15, 0.58, 0.95, -0.84, chassis);
+      this._box(0.14, 0.12, 0.22, 0xfacc15, 0.58, 0.95, 0.84, chassis);
+      for (const wx of [-1.02, 1.02]) for (const wz of [-0.79, 0.79]) addWheel(wx, wz, 0.31, 0.24, wx > 0);
+      addLights(1.64, -1.64, 0.60, 0.48);
+    } else if (type === "suv") {
+      // Modern tall SUV with roof rails & tinted wrap windows
+      halfLen = 1.9;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.82, 1.78), paint);
+      body.position.y = 0.72; body.castShadow = true; chassis.add(body);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.72, 1.62), paint);
+      cabin.position.set(-0.32, 1.44, 0); cabin.castShadow = true; chassis.add(cabin);
+      // Tinted wrap glass
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.48, 1.66), glassMat);
+      win.position.set(-0.3, 1.42, 0); chassis.add(win);
+      // Chrome roof rails & front grille
+      this._box(2.1, 0.06, 0.06, 0xe2e8f0, -0.35, 1.84, -0.62, chassis);
+      this._box(2.1, 0.06, 0.06, 0xe2e8f0, -0.35, 1.84, 0.62, chassis);
+      this._box(0.1, 0.34, 1.08, 0x1e293b, 1.88, 0.7, 0, chassis);
+      // Side mirrors
+      this._box(0.16, 0.14, 0.26, color, 0.72, 1.15, -0.96, chassis);
+      this._box(0.16, 0.14, 0.26, color, 0.72, 1.15, 0.96, chassis);
+      for (const wx of [-1.22, 1.18]) for (const wz of [-0.89, 0.89]) addWheel(wx, wz, 0.39, 0.28, wx > 0);
+      addLights(1.89, -1.89, 0.78, 0.56);
+    } else if (type === "van") {
+      // Wholesale Supply Delivery Van
+      halfLen = 2.1;
+      // Cargo box
+      this._box(2.95, 1.68, 1.78, color, -0.58, 1.24, 0, chassis);
+      // Colorful brand stripe along cargo bay
+      this._box(2.98, 0.28, 1.81, 0xf97316, -0.58, 1.12, 0, chassis, { cast: false });
+      this._box(2.98, 0.12, 1.81, 0x0ea5e9, -0.58, 0.88, 0, chassis, { cast: false });
+      // Forward cab
+      this._box(1.18, 1.28, 1.68, 0xf8fafc, 1.44, 1.02, 0, chassis);
+      this._box(0.12, 0.56, 1.54, 0x0f172a, 1.98, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
+      this._box(0.75, 0.44, 1.72, 0x0f172a, 1.42, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
+      // Amber roof beacons
+      this._box(0.24, 0.12, 0.88, 0xf59e0b, 1.45, 1.72, 0, chassis, { emissive: 0xf59e0b, ei: 1.0, cast: false });
+      for (const wx of [-1.28, 1.25]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.36, 0.26, wx > 0);
+      addLights(2.04, -2.06, 0.64, 0.56);
+    } else {
+      // Upgraded Sports Coupe (low aerodynamic body, sloped hood, tinted glass, spoiler, dual exhausts!)
+      halfLen = 1.72;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.56, 1.62), paint);
+      body.position.y = 0.52; body.castShadow = true; chassis.add(body);
+      // Racing hood stripe
+      this._box(1.5, 0.04, 0.26, 0xf8fafc, 0.88, 0.81, 0, chassis, { cast: false });
+      // Sloped windshield + fastback cabin
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.48, 1.38), glassMat);
+      cabin.position.set(-0.24, 1.0, 0); cabin.castShadow = true; chassis.add(cabin);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.32), paint);
+      roof.position.set(-0.28, 1.26, 0); chassis.add(roof);
+      // Side mirrors & rear spoiler
+      this._box(0.16, 0.10, 0.24, color, 0.52, 0.88, -0.88, chassis);
+      this._box(0.16, 0.10, 0.24, color, 0.52, 0.88, 0.88, chassis);
+      this._box(0.32, 0.07, 1.54, paint, -1.48, 1.08, 0, chassis);
+      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.46, 0.92, -0.52, chassis);
+      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.46, 0.92, 0.52, chassis);
+      // Dual chrome exhaust tips
+      for (const ez of [-0.42, 0.42]) {
+        const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8), chromeMat);
+        ex.rotation.z = Math.PI / 2; ex.position.set(-1.72, 0.34, ez); chassis.add(ex);
+      }
+      for (const wx of [-1.06, 1.06]) for (const wz of [-0.81, 0.81]) addWheel(wx, wz, 0.33, 0.25, wx > 0);
+      addLights(1.70, -1.70, 0.54, 0.48);
     }
-    void headL; void tailL;
+
     g.position.set(x, parent === this.scene ? 0 : z, parent === this.scene ? z : 0);
-    if (parent === this.scene) g.rotation.y = dir > 0 ? 0 : Math.PI;
+    if (parent === this.scene) {
+      g.rotation.y = axis === "z" ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+    }
     parent.add(g);
-    return { mesh: g, dir, speed, wheels };
+    return {
+      mesh: g, chassis, type, axis, dir,
+      baseSpeed: speed, curSpeed: speed, halfLen,
+      wheels, frontWheels, brakeMat, headMat,
+      hornBoost: 0,
+    };
   }
 
   _buildPlayerCar() {
-    this.playerCarObj = this._buildGlossyCar(0xff4500, 4.4, 3.6, 1, 0);
+    this.playerCarObj = this._buildVehicle("sports", 0xff4500, 4.4, 3.6, "x", 1, 0);
     this.playerCarObj.mesh.visible = false;
     this.playerCar = this.playerCarObj.mesh;
+    this.carSpeed = 0;
+  }
+
+  honkHorn() {
+    if (window.MBE_AUDIO?.playHorn) window.MBE_AUDIO.playHorn();
+    const origin = this.drivingMode ? this.playerCar.position : (this.playerMesh ? this.playerMesh.position : new THREE.Vector3());
+    // Expanding golden sound-wave ring around the horn source
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 0.9, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(origin.x, 0.35, origin.z);
+    this.scene.add(ring);
+    let age = 0;
+    const step = () => {
+      age += 0.05;
+      ring.scale.setScalar(1 + age * 10);
+      ring.material.opacity = Math.max(0, 0.9 - age * 1.6);
+      if (age < 0.6) requestAnimationFrame(step);
+      else { this.scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); }
+    };
+    requestAnimationFrame(step);
+    // Gently nudge nearby traffic to move along!
+    this.cars.forEach((c) => {
+      if (c.mesh.position.distanceTo(origin) < 16) c.hornBoost = 1.6;
+    });
   }
 
   _buildFountain(x, z) {
@@ -665,7 +863,14 @@ class BusinessCity3D {
       if (entry.isYou || entry.isAI || entry.id === this.localPlayerId || this.rivalMeshes[entry.id]) return;
       let pm = this.peerMeshes[entry.id];
       if (!pm) {
-        const mesh = createRealisticCharacter({ shirt: entry.color || "#3b82f6", jacket: "#0f172a" });
+        const avInfo = entry.avatarId && window.MBE_WORLD_DATA ? window.MBE_WORLD_DATA.getAvatar(entry.avatarId) : null;
+        const mesh = createRealisticCharacter({
+          shirt: entry.color || "#3b82f6",
+          accent: entry.color || "#3b82f6",
+          jacket: "#0f172a",
+          avatarId: entry.avatarId || null,
+          img: entry.img || avInfo?.img || null,
+        });
         const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: createNameplateTexture(entry.name, entry.shop_name, entry.isKing, entry.color), transparent: true }));
         spr.scale.set(2.4, 0.72, 1); spr.position.set(0, 2.85, 0); mesh.add(spr);
         this.scene.add(mesh);
@@ -850,6 +1055,8 @@ class BusinessCity3D {
       bulbMat.emissiveIntensity = isNight || isSunset ? 2.0 : 0.18;
     });
     this.windowMats.forEach((m) => { m.emissiveIntensity = isNight ? 0.95 : isSunset ? 0.45 : 0.15; });
+    (this.vehicleHeadBeams || []).forEach((beam) => { beam.visible = isNight || isSunset; });
+    (this.vehicleHeadMats || []).forEach((hm) => { hm.emissiveIntensity = isNight ? 2.8 : isSunset ? 1.9 : 0.8; });
   }
 
   setRain(flag) { this.rainEnabled = Boolean(flag); this.rainPoints.visible = this.rainEnabled; this.applyTimeMode(this.timeMode); }
@@ -868,7 +1075,9 @@ class BusinessCity3D {
     });
     window.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
-      this.keys[e.key.toLowerCase()] = true;
+      const k = e.key.toLowerCase();
+      if (k === "h" && !this.keys["h"]) this.honkHorn();
+      this.keys[k] = true;
     });
     window.addEventListener("keyup", (e) => { this.keys[e.key.toLowerCase()] = false; });
 
@@ -932,11 +1141,77 @@ class BusinessCity3D {
     if (this.mascotTail) this.mascotTail.rotation.z = Math.sin(t * 10) * 0.45;
     this.clouds.forEach((cl) => { cl.position.x += dt * 0.85; if (cl.position.x > 85) cl.position.x = -85; });
 
+    // Real-time smart city traffic AI (axis-aware lanes, following distance braking, pedestrian yielding & brake lights!)
+    const walkHazards = [];
+    if (this.playerMesh && this.playerMesh.visible) walkHazards.push(this.playerMesh.position);
+    if (this.customerMesh && this.customerState !== "hidden") walkHazards.push(this.customerMesh.position);
+
     this.cars.forEach((c) => {
-      c.mesh.position.x += c.dir * c.speed * dt;
-      c.wheels.forEach((w) => { w.rotation.z -= dt * c.speed * 1.8; });
-      if (c.dir > 0 && c.mesh.position.x > 55) c.mesh.position.x = -55;
-      if (c.dir < 0 && c.mesh.position.x < -55) c.mesh.position.x = 55;
+      if (c.hornBoost > 0) c.hornBoost = Math.max(0, c.hornBoost - dt);
+      let targetSpeed = c.baseSpeed + (c.hornBoost > 0 ? 1.8 : 0);
+      const isX = c.axis === "x";
+      const pos = c.mesh.position;
+
+      // 1. Same-lane following distance check
+      for (let i = 0; i < this.cars.length; i++) {
+        const o = this.cars[i];
+        if (o === c || o.axis !== c.axis || o.dir !== c.dir) continue;
+        const lat = isX ? Math.abs(o.mesh.position.z - pos.z) : Math.abs(o.mesh.position.x - pos.x);
+        if (lat > 2.0) continue;
+        const fwd = isX ? (o.mesh.position.x - pos.x) * c.dir : (o.mesh.position.z - pos.z) * c.dir;
+        const safeGap = c.halfLen + o.halfLen + 2.4;
+        if (fwd > 0 && fwd < safeGap + 4.5) {
+          targetSpeed = fwd < safeGap ? 0 : Math.min(targetSpeed, o.curSpeed * 0.85);
+        }
+      }
+
+      // 2. Yield to player / customer crossing the road
+      for (let i = 0; i < walkHazards.length; i++) {
+        const hp = walkHazards[i];
+        const lat = isX ? Math.abs(hp.z - pos.z) : Math.abs(hp.x - pos.x);
+        const fwd = isX ? (hp.x - pos.x) * c.dir : (hp.z - pos.z) * c.dir;
+        if (lat < 2.35 && fwd > 0 && fwd < c.halfLen + 5.0) {
+          targetSpeed = 0;
+        }
+      }
+
+      // 3. Polite intersection yielding (vertical traffic yields to cars already inside the boulevard)
+      if (!isX) {
+        const distToBlvd = (9.2 - pos.z) * c.dir;
+        if (distToBlvd > 3.2 && distToBlvd < 8.5) {
+          const ix = Math.round(pos.x);
+          for (let i = 0; i < this.cars.length; i++) {
+            const o = this.cars[i];
+            if (o.axis === "x" && Math.abs(o.mesh.position.x - ix) < 7.0) {
+              targetSpeed = 0;
+              break;
+            }
+          }
+        }
+      }
+
+      const braking = targetSpeed < c.curSpeed - 0.35 || targetSpeed === 0;
+      const rate = braking ? 7.5 : 3.2;
+      c.curSpeed += (targetSpeed - c.curSpeed) * Math.min(1, dt * rate);
+      if (Math.abs(c.curSpeed) < 0.05 && targetSpeed === 0) c.curSpeed = 0;
+
+      // Glowing brake lights when decelerating or stopped
+      if (c.brakeMat) c.brakeMat.emissiveIntensity = braking ? 2.8 : 0.55;
+
+      // Move along active lane & wrap smoothly at city edges
+      if (isX) {
+        pos.x += c.dir * c.curSpeed * dt;
+        if (c.dir > 0 && pos.x > 62) pos.x = -62;
+        if (c.dir < 0 && pos.x < -62) pos.x = 62;
+      } else {
+        pos.z += c.dir * c.curSpeed * dt;
+        if (c.dir > 0 && pos.z > 52) pos.z = -52;
+        if (c.dir < 0 && pos.z < -52) pos.z = 52;
+      }
+
+      // Wheel rotation matched to real speed + subtle road suspension bounce
+      c.wheels.forEach((w) => { w.rotation.z -= dt * c.curSpeed * 2.1; });
+      if (c.chassis) c.chassis.position.y = Math.sin(t * (6 + c.curSpeed * 1.4)) * Math.min(0.025, c.curSpeed * 0.004);
     });
 
     if (this.rainEnabled && this.rainPoints) {
@@ -962,30 +1237,53 @@ class BusinessCity3D {
     let actorPos = new THREE.Vector3();
     if (!this.orbitMode && !this.talkMode) {
       const actor = this.drivingMode ? this.playerCar : this.playerMesh;
-      const speed = this.drivingMode ? 13.5 : 7.0;
+      const inputMag = Math.hypot(dx, dz);
       let speedRatio = 0;
-      if (Math.hypot(dx, dz) > 0.1) {
-        this.walkTarget = null;
-        const len = Math.hypot(dx, dz);
-        actor.position.x = Math.max(-36, Math.min(36, actor.position.x + (dx / len) * speed * dt));
-        actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z + (dz / len) * speed * dt));
-        actor.rotation.y = this.drivingMode ? Math.atan2(-dz, dx) : Math.atan2(dx, dz);
-        if (!this.drivingMode && Math.abs(dx) > 0.1) setCharacterFacing(this.playerMesh, dx < 0);
-        speedRatio = 1;
-      } else if (this.walkTarget && !this.drivingMode) {
-        const diff = new THREE.Vector3().subVectors(this.walkTarget, actor.position);
-        diff.y = 0;
-        if (diff.length() > 0.35) {
-          diff.normalize();
-          actor.position.addScaledVector(diff, 6.8 * dt);
-          actor.rotation.y = Math.atan2(diff.x, diff.z);
+
+      if (this.drivingMode && this.playerCarObj) {
+        // Upgraded Sports Car physics: smooth acceleration, coasting, steering & glowing brake lights!
+        const targetCarSpeed = inputMag > 0.1 ? 15.0 * Math.min(1, inputMag) : 0;
+        const braking = targetCarSpeed < (this.carSpeed || 0) - 0.5;
+        this.carSpeed = (this.carSpeed || 0) + (targetCarSpeed - (this.carSpeed || 0)) * Math.min(1, dt * (braking ? 6.5 : 3.4));
+        if (Math.abs(this.carSpeed) < 0.08 && targetCarSpeed === 0) this.carSpeed = 0;
+
+        if (inputMag > 0.1) {
+          this.walkTarget = null;
+          const desiredAngle = Math.atan2(-dz, dx);
+          let diff = desiredAngle - actor.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          actor.rotation.y += diff * Math.min(1, dt * 8.5);
+          this.playerCarObj.frontWheels.forEach((fw) => { fw.rotation.y = Math.max(-0.45, Math.min(0.45, diff * 0.9)); });
+        } else {
+          this.playerCarObj.frontWheels.forEach((fw) => { fw.rotation.y *= 0.85; });
+        }
+        actor.position.x = Math.max(-36, Math.min(36, actor.position.x + Math.cos(actor.rotation.y) * this.carSpeed * dt));
+        actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z - Math.sin(actor.rotation.y) * this.carSpeed * dt));
+        this.playerCarObj.wheels.forEach((w) => { w.rotation.z -= dt * this.carSpeed * 2.2; });
+        if (this.playerCarObj.brakeMat) this.playerCarObj.brakeMat.emissiveIntensity = braking ? 3.0 : 0.6;
+        if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.sin(t * 14) * Math.min(0.03, this.carSpeed * 0.0025);
+        speedRatio = this.carSpeed / 15.0;
+      } else {
+        if (inputMag > 0.1) {
+          this.walkTarget = null;
+          actor.position.x = Math.max(-36, Math.min(36, actor.position.x + (dx / inputMag) * 7.0 * dt));
+          actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z + (dz / inputMag) * 7.0 * dt));
+          actor.rotation.y = Math.atan2(dx, dz);
+          if (Math.abs(dx) > 0.1) setCharacterFacing(this.playerMesh, dx < 0);
           speedRatio = 1;
-        } else this.walkTarget = null;
+        } else if (this.walkTarget) {
+          const diff = new THREE.Vector3().subVectors(this.walkTarget, actor.position);
+          diff.y = 0;
+          if (diff.length() > 0.35) {
+            diff.normalize();
+            actor.position.addScaledVector(diff, 6.8 * dt);
+            actor.rotation.y = Math.atan2(diff.x, diff.z);
+            speedRatio = 1;
+          } else this.walkTarget = null;
+        }
+        animateRealisticCharacter(this.playerMesh, dt, t, speedRatio);
       }
-      if (this.drivingMode && speedRatio > 0) {
-        this.playerCarObj.wheels.forEach((w) => { w.rotation.z -= dt * 12; });
-      }
-      if (!this.drivingMode) animateRealisticCharacter(this.playerMesh, dt, t, speedRatio);
       actorPos.copy(actor.position);
 
       // Sync multiplayer position ~4x/sec
