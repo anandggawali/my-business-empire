@@ -4,8 +4,9 @@
 // Golden Trophy Pedestal, GTA-style cinematic negotiation camera, Day/Night & Monsoon Rain!
 import * as THREE from "./vendor/three.module.js";
 import {
-  createAsphaltTexture, createBrickTexture, createGlassTowerTexture,
-  createGrassTexture, createNameplateTexture, createSidewalkTexture,
+  createAsphaltTexture, createAwningTexture, createBrickTexture, createClockTexture,
+  createGlassTowerTexture, createGrassTexture, createNameplateTexture,
+  createPlazaMedallionTexture, createSandstoneTexture, createSidewalkTexture,
   createSignTexture, createSkyDomeTexture,
 } from "./textures.js";
 import { animateRealisticCharacter, createRealisticCharacter, pulseCharacterMouth, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
@@ -132,10 +133,30 @@ class BusinessCity3D {
       this.scene.add(hill);
     }
 
-    // Sidewalk grand plaza (textured tiles)
+    // Sidewalk grand plaza (warm sunlit sandstone tiles + decorative stone curb!)
     const plazaTex = createSidewalkTexture(14, 10);
-    this._box(36, 0.12, 18, 0xffffff, 0, 0.05, -2.2, this.scene, { map: plazaTex, cast: false });
-    this._box(36, 0.12, 12, 0xffffff, 0, 0.05, 18.8, this.scene, { map: plazaTex, cast: false });
+    this._box(36.4, 0.12, 18.2, 0xffffff, 0, 0.05, -2.2, this.scene, { map: plazaTex, cast: false });
+    this._box(36.4, 0.14, 0.36, 0xc49a6c, 0, 0.07, 6.8, this.scene, { cast: false });
+    this._box(36.4, 0.12, 12.2, 0xffffff, 0, 0.05, 18.8, this.scene, { map: plazaTex, cast: false });
+    this._box(36.4, 0.14, 0.36, 0xc49a6c, 0, 0.07, 12.8, this.scene, { cast: false });
+
+    // Signature inlaid Indian Mandala / Compass Stone Medallion in front of the hero plaza!
+    const med = new THREE.Mesh(
+      new THREE.CircleGeometry(3.5, 48),
+      new THREE.MeshStandardMaterial({ map: createPlazaMedallionTexture(), transparent: true, roughness: 0.78 })
+    );
+    med.rotation.x = -Math.PI / 2;
+    med.position.set(0, 0.118, 2.85);
+    med.receiveShadow = true;
+    this.scene.add(med);
+    this.plazaMedallion = med;
+
+    // Matching double concentric stone ring framing the south plaza fountain (Crawford / BKC feel)
+    const fRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.4, 3.85, 40),
+      this._mat(0xc49a6c, 0.85, 0.05)
+    );
+    fRing.rotation.x = -Math.PI / 2; fRing.position.set(0, 0.115, 18.8); this.scene.add(fRing);
 
     // Main boulevard + cross avenue (textured asphalt)
     const roadTexH = createAsphaltTexture(18, 1);
@@ -168,7 +189,7 @@ class BusinessCity3D {
     this.interactables.push(myShop);
 
     // === 2. RIVAL SHOP 1: VIKRAM'S TOY ZONE (WEST) ===
-    const rival1 = this._buildCompetitorShop("TOY ZONE", "Vikram • Rival #1", "#1d4ed8", "#3b82f6", "#e0f2fe");
+    const rival1 = this._buildCompetitorShop("TOY ZONE", "Vikram • Rival #1", "#1e3a8a", "#fef9ee", "#e8d2b0");
     rival1.position.set(-10.8, 0, -5.0);
     rival1.userData = { panel: "compete" };
     this.scene.add(rival1);
@@ -176,7 +197,7 @@ class BusinessCity3D {
     this._spawnRivalNPC("rival_vikram", "Vikram", "#2563eb", "#1e3a8a", -10.8, -0.4, 0, "./assets/art/char_realestate_tycoon.jpg");
 
     // === 3. RIVAL SHOP 2: MEERA'S FUN MART (EAST) ===
-    const rival2 = this._buildCompetitorShop("FUN MART", "Meera • Rival #2", "#047857", "#10b981", "#d1fae5");
+    const rival2 = this._buildCompetitorShop("FUN MART", "Meera • Rival #2", "#0f766e", "#fef9ee", "#f2dcc0");
     rival2.position.set(10.8, 0, -5.0);
     rival2.userData = { panel: "compete" };
     this.scene.add(rival2);
@@ -184,7 +205,7 @@ class BusinessCity3D {
     this._spawnRivalNPC("rival_meera", "Meera", "#10b981", "#065f46", 10.8, -0.4, 0, "./assets/art/char_marketing_director.jpg");
 
     // === 4. RIVAL SHOP 3: KABIR'S MEGA TOYS (SOUTH-WEST) ===
-    const rival3 = this._buildCompetitorShop("MEGA TOYS", "Kabir • Rival #3", "#6d28d9", "#9333ea", "#ede9fe");
+    const rival3 = this._buildCompetitorShop("MEGA TOYS", "Kabir • Rival #3", "#b45309", "#fef3c7", "#ecd4b4");
     rival3.position.set(-11.5, 0, 20.8);
     rival3.rotation.y = Math.PI;
     rival3.userData = { panel: "compete" };
@@ -240,8 +261,27 @@ class BusinessCity3D {
     // Park Fountain (South Center)
     this._buildFountain(0, 18.8);
 
-    // Street Lamps & Lush Trees
-    [[-16.5, 5.2], [-4.8, 5.2], [4.8, 5.2], [16.5, 5.2], [-16.5, 13.4], [16.5, 13.4]].forEach(([x, z]) => this._buildStreetLamp(x, z));
+    // Heritage Street Lamps with Hanging Flower Baskets
+    [[-16.5, 5.2], [-5.8, 5.2], [5.8, 5.2], [16.5, 5.2], [-16.5, 13.4], [16.5, 13.4]].forEach(([x, z]) => this._buildStreetLamp(x, z));
+
+    // Warm overhead festival string lights & optional pennant bunting between plaza lamps
+    this.stringLightsGroup = new THREE.Group();
+    this._addFestoonLine(-16.5, 4.15, 5.2, -5.8, 4.15, 5.2, this.stringLightsGroup);
+    this._addFestoonLine(5.8, 4.15, 5.2, 16.5, 4.15, 5.2, this.stringLightsGroup);
+    this._addFestoonLine(-5.8, 4.35, 5.2, 5.8, 4.35, 5.2, this.stringLightsGroup);
+    this.scene.add(this.stringLightsGroup);
+
+    // Coastal Mumbai Palm Trees framing the open market plaza (Crawford / Linking Road / BKC!)
+    [[-15.8, -4.5, 1.05], [15.8, -4.5, 1.08], [-5.6, -2.5, 0.85], [5.6, -2.5, 0.88], [-15.8, 17.5, 1.0], [15.8, 17.5, 1.02]].forEach(([x, z, sc]) => this._buildPalmTree(x, z, sc));
+
+    // Lush Terracotta Planters neatly flanking shops & plaza corners
+    [[-4.4, -2.0], [4.4, -2.0], [-7.2, -2.2], [7.2, -2.2], [-14.2, -2.2], [14.2, -2.2], [-5.8, 14.5], [5.8, 14.5]].forEach(([x, z]) => this._buildPlanter(x, z));
+
+    // Charming Linking-Road / Market Cafe Umbrellas (kept clear of center walkway!)
+    this._buildMarketUmbrella(-6.8, 2.8, 0x1d4ed8, 0xfacc15);
+    this._buildMarketUmbrella(6.8, 2.8, 0x1d4ed8, 0xfacc15);
+
+    // Background park trees
     [[-26, 4], [-26, 15], [26, 4], [26, 14], [-5, 22], [5, 22], [-34, 15], [34, -14], [-14, -14], [14, -14]].forEach(([x, z], i) => this._buildTree(x, z, 0.9 + (i % 3) * 0.22));
 
     // Real-time diverse Indian city traffic across horizontal boulevard & vertical cross avenues
@@ -264,41 +304,166 @@ class BusinessCity3D {
 
   _buildHeroShop() {
     const g = new THREE.Group();
-    const brickTex = createBrickTexture("#d97745", "#efe4d6", 2.5, 1.5);
-    this._box(7.2, 4.4, 5.2, 0xffffff, 0, 2.2, 0, g, { map: brickTex });
-    this._box(7.8, 0.55, 5.8, 0x1e293b, 0, 4.65, 0, g);
-    this._box(7.6, 0.22, 5.6, 0xff6b35, 0, 4.35, 0, g);
+    const stoneTex = createSandstoneTexture("#edd8b5", "#c9ab81", 3.5, 2.0);
+    const brickTex = createBrickTexture("#c97c54", "#efe2cc", 2.5, 1.5);
+    this.heroWallMat = this._mat(0xffffff, 0.86, 0.04, stoneTex);
+    this.heroBrickTex = brickTex;
+    this.heroStoneTex = stoneTex;
 
-    // Big crisp Signboard (dark navy + gold with zero milky wash!)
+    // Main sunlit sandstone facade + raised plinth step
+    this._box(7.8, 0.18, 5.8, 0xb59164, 0, 0.09, 0, g, { cast: false });
+    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.5, 5.2), this.heroWallMat);
+    bodyMesh.position.set(0, 2.34, 0); bodyMesh.castShadow = true; bodyMesh.receiveShadow = true; g.add(bodyMesh);
+
+    // Heritage cornice roof + dark navy & gold trim band + rooftop balustrade parapet
+    this._box(8.05, 0.34, 5.9, 0x0f172a, 0, 4.72, 0, g);
+    this._box(7.9, 0.16, 5.75, 0xd99b26, 0, 4.5, 0, g, { metal: 0.45, rough: 0.32 });
+    // Carved balustrade posts along roof edge
+    for (let px = -3.4; px <= 3.4; px += 0.68) {
+      this._box(0.14, 0.42, 0.14, 0xf2dfc0, px, 5.08, 2.75, g);
+    }
+    this._box(7.4, 0.12, 0.2, 0xd9b88c, 0, 5.32, 2.75, g);
+
+    // Carved corner sandstone pilasters & entrance columns (Zaveri / Crawford arches!)
+    [-3.55, -1.05, 1.05, 3.55].forEach((cx) => {
+      this._box(0.36, 4.45, 0.32, 0xe5cca4, cx, 2.32, 2.66, g);
+      this._box(0.46, 0.24, 0.42, 0xc49a6c, cx, 4.35, 2.66, g);
+      this._box(0.48, 0.26, 0.44, 0xb59164, cx, 0.26, 2.66, g);
+    });
+
+    // Big crisp ornate Signboard (navy blue + gold frame + crest finials!)
     const signTex = createSignTexture("WONDER TOY SHOP", "YOUR EMPIRE HQ", "#0f172a", "#ffffff", "#fbbf24");
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.25, 0.28), this._mat(0xffffff, 0.55, 0.05, signTex));
-    sign.position.set(0, 5.4, 2.55);
+    const signFrame = this._box(6.15, 1.48, 0.30, 0xd99b26, 0, 5.62, 2.62, g, { metal: 0.5, rough: 0.28 });
+    void signFrame;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.24, 0.34), this._mat(0xffffff, 0.5, 0.06, signTex));
+    sign.position.set(0, 5.62, 2.62);
     g.add(sign);
     this.shopSigns.push(sign);
+    // Gold ornamental finial spheres on top of sign
+    [-2.9, 0, 2.9].forEach((fx) => {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), this._mat(0xfbbf24, 0.18, 0.85));
+      f.position.set(fx, 6.45, 2.62); g.add(f);
+    });
 
-    // Striped Awning
-    for (let i = 0; i < 7; i++) {
-      const col = i % 2 === 0 ? 0xff4d4f : 0xffffff;
-      const s = this._box(1.0, 0.14, 1.9, col, -3.0 + i * 1.0, 2.7, 3.25, g);
-      s.rotation.x = 0.28;
+    // Sloped Royal-Blue & Cream Striped Awning with Gold Trim (Crawford / Linking Road signature!)
+    this.heroAwningMat = this._mat(0xffffff, 0.72, 0.05, createAwningTexture("#1e3a8a", "#fef9ee", "#f59e0b"));
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.12, 2.15), this.heroAwningMat);
+    awning.position.set(0, 2.98, 3.45);
+    awning.rotation.x = 0.30;
+    awning.castShadow = true;
+    g.add(awning);
+    // Support dark-iron awning corner posts
+    [-3.45, 3.45].forEach((ax) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.65, 8), this._mat(0x1e293b, 0.4, 0.7));
+      post.position.set(ax, 1.38, 4.35); post.castShadow = true; g.add(post);
+    });
+    // Hanging brass awning front valance
+    this._box(7.6, 0.22, 0.08, 0xf59e0b, 0, 2.58, 4.46, g, { cast: false });
+
+    // Festive Marigold Garland draped under awning (Zaveri Bazaar & Chandni Chowk!)
+    this.marigoldGroup = new THREE.Group();
+    for (let s = 0; s < 3; s++) {
+      const xStart = -3.3 + s * 2.2;
+      for (let k = 0; k <= 8; k++) {
+        const u = k / 8;
+        const bx = xStart + u * 2.2;
+        const by = 2.52 - Math.sin(u * Math.PI) * 0.34;
+        const col = k % 2 === 0 ? 0xf97316 : 0xfacc15;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), this._mat(col, 0.75, 0.05, null, col, 0.22));
+        bead.position.set(bx, by, 4.48);
+        this.marigoldGroup.add(bead);
+      }
     }
+    g.add(this.marigoldGroup);
 
-    // Glowing glass display windows
-    const winMat = this._mat(0xbae6fd, 0.12, 0.35, null, 0xfef08a, 0.22);
+    // Pair of Glowing Hanging Brass Lanterns flanking the shopfront!
+    [-3.2, -1.2, 1.2, 3.2].forEach((lx) => {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6), this._mat(0x1e293b));
+      cord.position.set(lx, 2.48, 3.92); g.add(cord);
+      const bulbMat = this._mat(0xfef08a, 0.2, 0.1, null, 0xf59e0b, 0.85);
+      const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.28, 6), bulbMat);
+      lan.position.set(lx, 2.22, 3.92); g.add(lan);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.11, 6), this._mat(0x78350f, 0.35, 0.7));
+      cap.position.set(lx, 2.38, 3.92); g.add(cap);
+      if (Math.abs(lx) < 2) {
+        const light = new THREE.PointLight(0xffb703, 0, 9);
+        light.position.set(lx, 2.2, 4.1); g.add(light);
+        this.nightLights.push({ light, bulbMat });
+      }
+    });
+
+    // Warm Golden Display Windows with dark-wood frames & cross mullions
+    const winMat = this._mat(0xfde68a, 0.14, 0.35, null, 0xf59e0b, 0.24);
     this.windowMats.push(winMat);
-    const lw = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.75, 0.12), winMat);
-    lw.position.set(-2.1, 1.4, 2.62); g.add(lw);
-    const rw = lw.clone(); rw.position.x = 2.1; g.add(rw);
-    // Double glass entry doors
-    this._box(1.5, 2.35, 0.14, 0x0284c7, 0, 1.18, 2.62, g, { rough: 0.15, metal: 0.4 });
-    // Red welcome carpet
-    this._box(2.2, 0.05, 1.8, 0xdc2626, 0, 0.09, 3.55, g, { cast: false });
+    [-2.25, 2.25].forEach((wx) => {
+      this._box(2.15, 1.88, 0.14, 0x451a03, wx, 1.44, 2.60, g);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.66, 0.16), winMat);
+      pane.position.set(wx, 1.44, 2.62); g.add(pane);
+      // wood cross mullions
+      this._box(1.96, 0.08, 0.19, 0x78350f, wx, 1.44, 2.62, g);
+      this._box(0.08, 1.70, 0.19, 0x78350f, wx, 1.44, 2.62, g);
+    });
+    // Framed Double Teak & Glass Entry Doors with brass handles
+    this._box(1.75, 2.52, 0.16, 0x451a03, 0, 1.26, 2.60, g);
+    this._box(0.72, 2.28, 0.18, 0x0c4a6e, -0.38, 1.20, 2.62, g, { rough: 0.14, metal: 0.45 });
+    this._box(0.72, 2.28, 0.18, 0x0c4a6e, 0.38, 1.20, 2.62, g, { rough: 0.14, metal: 0.45 });
+    this._box(0.05, 0.32, 0.08, 0xfbbf24, -0.09, 1.15, 2.74, g, { metal: 0.85, rough: 0.2 });
+    this._box(0.05, 0.32, 0.08, 0xfbbf24, 0.09, 1.15, 2.74, g, { metal: 0.85, rough: 0.2 });
+    // Deep royal-blue & gold welcome mat
+    this._box(2.3, 0.05, 1.85, 0x1e3a8a, 0, 0.09, 3.62, g, { cast: false });
+    this._box(2.05, 0.055, 1.6, 0xb91c1c, 0, 0.095, 3.62, g, { cast: false });
 
-    // === ALWAYS-VISIBLE 3D PRODUCT SHOWCASE COUNTER & SHOP WINDOW DISPLAY ===
+    // === ICONIC MARKET ROOFTOP LANDMARKS (Switched dynamically per Indian Market!) ===
+    // 1. Crawford Market Gothic Heritage Clocktower Gable
+    const ct = new THREE.Group();
+    this._box(2.5, 2.9, 2.1, 0xe8d2b0, 0, 6.2, -1.2, ct);
+    this._box(2.8, 0.28, 2.35, 0x1e3a8a, 0, 7.72, -1.2, ct);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.4, 4), this._mat(0x1e3a8a, 0.35, 0.25));
+    spire.rotation.y = Math.PI / 4; spire.position.set(0, 9.0, -1.2); spire.castShadow = true; ct.add(spire);
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.85, 8), this._mat(0xfbbf24, 0.2, 0.85));
+    finial.position.set(0, 10.45, -1.2); ct.add(finial);
+    const clockFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.76, 24),
+      this._mat(0xffffff, 0.35, 0.1, createClockTexture(), 0xfef3c7, 0.28)
+    );
+    clockFace.position.set(0, 6.85, -0.12); ct.add(clockFace);
+    g.add(ct);
+    this.landmarkGroups = { clocktower: ct };
+
+    // 2. Zaveri Bazaar / Chandni Chowk Twin Sandstone Chhatri Domes
+    const ch = new THREE.Group();
+    [-2.5, 2.5].forEach((dx) => {
+      this._box(1.5, 0.25, 1.5, 0xd9b88c, dx, 5.45, -1.1, ch);
+      for (const px of [-0.5, 0.5]) for (const pz of [-0.5, 0.5]) {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.15, 8), this._mat(0xe8d2b0));
+        pil.position.set(dx + px, 6.1, -1.1 + pz); ch.add(pil);
+      }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.78, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), this._mat(0xf2dfc0, 0.65));
+      dome.position.set(dx, 6.65, -1.1); ch.add(dome);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 8), this._mat(0xfbbf24, 0.2, 0.9));
+      top.position.set(dx, 7.55, -1.1); ch.add(top);
+    });
+    ch.visible = false; g.add(ch);
+    this.landmarkGroups.chhatri = ch;
+
+    // 3. BKC / Dalal Street Modern Corporate Glass Canopy + Greenery Hedge
+    const mc = new THREE.Group();
+    this._box(7.8, 0.35, 3.2, 0x0f172a, 0, 5.05, -0.6, mc, { metal: 0.6, rough: 0.22 });
+    const gCan = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 0.18, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, roughness: 0.08, metalness: 0.7 })
+    );
+    gCan.position.set(0, 5.3, -0.6); mc.add(gCan);
+    this._box(6.8, 0.55, 0.75, 0x16a34a, 0, 5.2, 1.9, mc);
+    mc.visible = false; g.add(mc);
+    this.landmarkGroups.modern = mc;
+
+    // === ALWAYS-VISIBLE 3D PRODUCT SHOWCASE COUNTER & CRAWFORD-STYLE SIDE CRATES ===
     this.shopProductMeshes = {};
-    // Warm wooden storefront display rack (all 8 products clearly visible!)
-    this._box(5.9, 0.52, 0.78, 0x92400e, 0, 0.26, 3.05, g);
-    this._box(6.05, 0.08, 0.88, 0xd97706, 0, 0.54, 3.05, g);
+    this._box(5.95, 0.56, 0.80, 0x78350f, 0, 0.28, 3.05, g);
+    this._box(6.12, 0.10, 0.92, 0xd99b26, 0, 0.56, 3.05, g, { metal: 0.4, rough: 0.35 });
+    // Decorative brass trim strip along counter front
+    this._box(5.75, 0.07, 0.05, 0xfbbf24, 0, 0.32, 3.46, g, { metal: 0.75, rough: 0.25 });
     const prodSlots = [
       ["rc_car", -2.52, 0.72, 3.05],
       ["teddy_bear", -1.80, 0.78, 3.05],
@@ -315,6 +480,15 @@ class BusinessCity3D {
       m.scale.setScalar(0.85);
       g.add(m);
       this.shopProductMeshes[pid] = m;
+    });
+
+    // Side market wooden display crates filled with bright goods (Crawford Market charm!)
+    [[-4.08, 3.05, [0xf97316, 0xfacc15, 0xef4444]], [4.08, 3.05, [0x22c55e, 0xfacc15, 0xf97316]]].forEach(([cx, cz, cols]) => {
+      this._box(0.82, 0.52, 0.72, 0x92400e, cx, 0.26, cz, g);
+      cols.forEach((col, i) => {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), this._mat(col, 0.55));
+        orb.position.set(cx + (i - 1) * 0.21, 0.60, cz); g.add(orb);
+      });
     });
 
     // === UNLOCKABLE STAGE 2: EXTENDED EAST WING ===
@@ -448,20 +622,50 @@ class BusinessCity3D {
     return pg;
   }
 
-  _buildCompetitorShop(title, sub, roofColor, accentColor, wallColor) {
+  _buildCompetitorShop(title, sub, awningHex, stripeB, wallColor) {
     const g = new THREE.Group();
-    this._box(6.4, 3.9, 4.8, wallColor, 0, 1.95, 0, g);
-    this._box(6.9, 0.52, 5.2, roofColor, 0, 4.1, 0, g);
+    const stoneTex = createSandstoneTexture(wallColor, "#c4a77d", 3, 2);
+    this._box(6.9, 0.16, 5.2, 0xb59164, 0, 0.08, 0, g, { cast: false });
+    this._box(6.5, 4.05, 4.8, 0xffffff, 0, 2.1, 0, g, { map: stoneTex });
+    this._box(7.1, 0.36, 5.4, 0x0f172a, 0, 4.28, 0, g);
+    this._box(6.95, 0.14, 5.25, 0xd99b26, 0, 4.04, 0, g, { metal: 0.45, rough: 0.32 });
+    // Corner sandstone pilasters
+    [-3.15, 3.15].forEach((cx) => {
+      this._box(0.32, 4.0, 0.28, 0xe5cca4, cx, 2.08, 2.42, g);
+    });
+    // Ornate Navy & Gold Signboard framed with gold
+    this._box(5.3, 1.24, 0.24, 0xd99b26, 0, 5.02, 2.46, g, { metal: 0.5, rough: 0.28 });
     const sign = new THREE.Mesh(
-      new THREE.BoxGeometry(5.0, 1.1, 0.24),
-      this._mat(0xffffff, 0.35, 0.1, createSignTexture(title, sub, roofColor, "#fff", "#fde047"))
+      new THREE.BoxGeometry(5.0, 1.04, 0.28),
+      this._mat(0xffffff, 0.45, 0.08, createSignTexture(title, sub, awningHex, "#fff", "#fde047"))
     );
-    sign.position.set(0, 4.78, 2.45); g.add(sign);
-    const winMat = this._mat(0x93c5fd, 0.15, 0.3, null, 0xfde68a, 0.16);
+    sign.position.set(0, 5.02, 2.46); g.add(sign);
+    // Striped boutique awning matching reference market images!
+    const awnMat = this._mat(0xffffff, 0.72, 0.05, createAwningTexture(awningHex, stripeB, "#f59e0b"));
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.11, 1.75), awnMat);
+    awn.position.set(0, 2.75, 3.05); awn.rotation.x = 0.28; awn.castShadow = true; g.add(awn);
+    // Warm mullioned display windows
+    const winMat = this._mat(0xfde68a, 0.15, 0.3, null, 0xf59e0b, 0.22);
     this.windowMats.push(winMat);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.5, 0.12), winMat);
-    w.position.set(0, 1.4, 2.42); g.add(w);
-    this._box(1.3, 2.1, 0.14, accentColor, 0, 1.05, 2.46, g);
+    [-1.85, 1.85].forEach((wx) => {
+      this._box(1.75, 1.52, 0.12, 0x451a03, wx, 1.42, 2.40, g);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.32, 0.14), winMat);
+      w.position.set(wx, 1.42, 2.42); g.add(w);
+      this._box(1.58, 0.07, 0.17, 0x78350f, wx, 1.42, 2.42, g);
+      this._box(0.07, 1.34, 0.17, 0x78350f, wx, 1.42, 2.42, g);
+    });
+    // Wooden framed entry door + hanging brass lantern
+    this._box(1.45, 2.22, 0.14, 0x451a03, 0, 1.15, 2.40, g);
+    this._box(1.22, 2.02, 0.16, awningHex, 0, 1.1, 2.44, g, { rough: 0.22, metal: 0.35 });
+    const lMat = this._mat(0xfef08a, 0.2, 0.1, null, 0xf59e0b, 0.75);
+    const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.24, 6), lMat);
+    lan.position.set(0, 2.38, 2.86); g.add(lan);
+    const lLight = new THREE.PointLight(0xffb703, 0, 7);
+    lLight.position.set(0, 2.3, 3.0); g.add(lLight);
+    this.nightLights.push({ light: lLight, bulbMat: lMat });
+    // Mini wooden counter crate out front
+    this._box(1.5, 0.48, 0.62, 0x92400e, -1.9, 0.24, 2.9, g);
+    this._box(1.5, 0.48, 0.62, 0x92400e, 1.9, 0.24, 2.9, g);
     return g;
   }
 
@@ -754,14 +958,117 @@ class BusinessCity3D {
   }
 
   _buildStreetLamp(x, z) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 4.2, 8), this._mat(0x1e293b, 0.4, 0.7));
-    pole.position.set(x, 2.1, z); pole.castShadow = true; this.scene.add(pole);
-    const bulbMat = this._mat(0xfef08a, 0.2, 0.1, null, 0xfbbf24, 0.2);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), bulbMat);
-    bulb.position.set(x, 4.25, z); this.scene.add(bulb);
+    const g = new THREE.Group();
+    const iron = this._mat(0x1e293b, 0.4, 0.72);
+    // Decorative heritage base + tapered iron column
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.55, 8), iron);
+    base.position.y = 0.28; g.add(base);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.11, 4.15, 8), iron);
+    pole.position.y = 2.25; pole.castShadow = true; g.add(pole);
+    // Cross-arm for hanging flower baskets (BKC / Dalal / Linking Road charm!)
+    this._box(1.2, 0.06, 0.06, 0x1e293b, 0, 3.35, 0, g);
+    [-0.52, 0.52].forEach((bx) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.10, 0.18, 8), this._mat(0xb45309, 0.8));
+      pot.position.set(bx, 3.12, 0); g.add(pot);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.19, 0), this._mat(0x22c55e, 0.85));
+      bush.position.set(bx, 3.28, 0); g.add(bush);
+    });
+    // Heritage lantern cap & warm glowing glass globe
+    const bulbMat = this._mat(0xfef08a, 0.2, 0.1, null, 0xfbbf24, 0.35);
+    const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.42, 6), bulbMat);
+    bulb.position.y = 4.38; g.add(bulb);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.22, 6), iron);
+    cap.position.y = 4.68; g.add(cap);
     const light = new THREE.PointLight(0xffd166, 0, 15);
-    light.position.set(x, 4.0, z); this.scene.add(light);
+    light.position.y = 4.15; g.add(light);
     this.nightLights.push({ light, bulbMat });
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+  }
+
+  _buildPalmTree(x, z, scale = 1) {
+    const g = new THREE.Group();
+    const trunkMat = this._mat(0x8d6346, 0.92);
+    // Slightly curved segmented tropical Mumbai palm trunk
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - i * 0.012, 0.19 - i * 0.012, 0.88, 7), trunkMat);
+      seg.position.set(Math.sin(i * 0.25) * 0.18, 0.44 + i * 0.78, 0);
+      seg.rotation.z = -0.06;
+      seg.castShadow = true;
+      g.add(seg);
+    }
+    const frondMat = this._mat(0x2d8a4e, 0.82);
+    const topX = Math.sin(5 * 0.25) * 0.18;
+    for (let a = 0; a < 7; a++) {
+      const ang = (a / 7) * Math.PI * 2;
+      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 2.35), frondMat);
+      frond.position.set(topX + Math.sin(ang) * 1.05, 5.15, Math.cos(ang) * 1.05);
+      frond.rotation.y = ang;
+      frond.rotation.x = 0.34;
+      frond.castShadow = true;
+      g.add(frond);
+    }
+    g.scale.setScalar(scale);
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+  }
+
+  _buildPlanter(x, z) {
+    const g = new THREE.Group();
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.56, 10), this._mat(0xb85d38, 0.82));
+    pot.position.y = 0.28; pot.castShadow = true; g.add(pot);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.44, 0.10, 10), this._mat(0x9c4627, 0.8));
+    rim.position.y = 0.54; g.add(rim);
+    const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 1), this._mat(0x2eb85c, 0.85));
+    leaf.position.y = 0.90; leaf.castShadow = true; g.add(leaf);
+    // tiny floral pops
+    [0xfacc15, 0xf472b6, 0xf97316].forEach((fc, i) => {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), this._mat(fc, 0.7));
+      fl.position.set(Math.cos(i * 2.1) * 0.28, 1.08, Math.sin(i * 2.1) * 0.28); g.add(fl);
+    });
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+  }
+
+  _buildMarketUmbrella(x, z, colA = 0x1d4ed8, colB = 0xfacc15) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 8), this._mat(0x78350f, 0.6));
+    pole.position.y = 1.38; g.add(pole);
+    // Alternating blue & gold octagonal umbrella panels (Linking Road plaza style!)
+    for (let i = 0; i < 8; i++) {
+      const slice = new THREE.Mesh(
+        new THREE.ConeGeometry(1.55, 0.72, 1, 1, false, (i / 8) * Math.PI * 2, Math.PI / 4),
+        this._mat(i % 2 === 0 ? colA : colB, 0.72)
+      );
+      slice.position.y = 2.65; slice.castShadow = true; g.add(slice);
+    }
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 12), this._mat(0xc49a6c, 0.65));
+    table.position.y = 0.82; table.castShadow = true; g.add(table);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.82, 8), this._mat(0x451a03));
+    leg.position.y = 0.41; g.add(leg);
+    g.position.set(x, 0, z);
+    this.scene.add(g);
+  }
+
+  _addFestoonLine(x1, y1, z1, x2, y2, z2, parent) {
+    const steps = 10;
+    const wirePts = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const wx = x1 + (x2 - x1) * u;
+      const wy = y1 + (y2 - y1) * u - Math.sin(u * Math.PI) * 0.62;
+      const wz = z1 + (z2 - z1) * u;
+      wirePts.push(new THREE.Vector3(wx, wy, wz));
+      if (i > 0 && i < steps) {
+        const bulbMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfbbf24, 0.55);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), bulbMat);
+        bulb.position.set(wx, wy - 0.09, wz);
+        parent.add(bulb);
+        this.nightLights.push({ light: { intensity: 0 }, bulbMat });
+      }
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(wirePts);
+    parent.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x334155 })));
   }
 
   _spawnRivalNPC(id, name, shirt, jacket, x, z, rot = 0, imgUrl = "./assets/art/char_fashion_designer.jpg") {
@@ -805,17 +1112,55 @@ class BusinessCity3D {
     this.activeMarketName = market.shortName || "EMPIRE HQ";
     this.updateShopSign(this.activeShopName || "WONDER TOY SHOP", `${market.shortName} • ${market.city}`);
     triggerCharacterGreeting(this.playerMesh, 2.2);
-    // Subtle authentic lighting mood per Indian market district inside the real 3D open world!
-    if (market.id === "zaveri_bazaar") {
-      this.sun.color.set(0xffe082); this.scene.fog.color.set(0xfff1c9);
-    } else if (market.id === "chandni_chowk") {
-      this.sun.color.set(0xffc994); this.scene.fog.color.set(0xffe2c2);
-    } else if (market.id === "dalal_street") {
-      this.sun.color.set(0xd9f99d); this.scene.fog.color.set(0xcbe8e0);
-    } else if (market.id === "bkc_promenade") {
-      this.sun.color.set(0xe0f2fe); this.scene.fog.color.set(0xa5d8ff);
-    } else {
-      this.sun.color.set(0xfff4d6); this.scene.fog.color.set(0x9dd8ff);
+
+    // Dynamically transform hero shop architecture, awning stripes, landmarks & lighting to match each Indian Market!
+    const id = market.id;
+    const lg = this.landmarkGroups || {};
+    if (lg.clocktower) lg.clocktower.visible = id === "crawford_market" || id === "linking_road";
+    if (lg.chhatri) lg.chhatri.visible = id === "zaveri_bazaar" || id === "chandni_chowk";
+    if (lg.modern) lg.modern.visible = id === "bkc_promenade" || id === "dalal_street";
+    if (this.marigoldGroup) this.marigoldGroup.visible = id === "zaveri_bazaar" || id === "chandni_chowk" || id === "crawford_market";
+    if (this.stringLightsGroup) this.stringLightsGroup.visible = id === "linking_road" || id === "chandni_chowk" || id === "crawford_market";
+
+    if (this.heroAwningMat) {
+      const schemes = {
+        crawford_market: ["#1e3a8a", "#fef9ee", "#f59e0b"],
+        zaveri_bazaar: ["#1d4ed8", "#1e3a8a", "#fbbf24"],
+        chandni_chowk: ["#c2410c", "#fef3c7", "#f59e0b"],
+        linking_road: ["#2563eb", "#ffffff", "#facc15"],
+        bkc_promenade: ["#0f172a", "#0284c7", "#f59e0b"],
+        dalal_street: ["#0f172a", "#065f46", "#fbbf24"],
+      };
+      const [sA, sB, tr] = schemes[id] || schemes.crawford_market;
+      this.heroAwningMat.map = createAwningTexture(sA, sB, tr);
+      this.heroAwningMat.needsUpdate = true;
+    }
+
+    if (this.heroWallMat) {
+      const walls = {
+        crawford_market: "#edd8b5",
+        zaveri_bazaar: "#f3dfb8",
+        chandni_chowk: "#e9bfa0",
+        linking_road: "#f4ead5",
+        bkc_promenade: "#e2edf7",
+        dalal_street: "#dde8e4",
+      };
+      this.heroWallMat.map = createSandstoneTexture(walls[id] || "#edd8b5", "#c4a77d", 3.5, 2.0);
+      this.heroWallMat.needsUpdate = true;
+    }
+
+    if (this.timeMode === 0 && !this.rainEnabled) {
+      if (id === "zaveri_bazaar") {
+        this.sun.color.set(0xffe082); this.scene.fog.color.set(0xfff1c9);
+      } else if (id === "chandni_chowk") {
+        this.sun.color.set(0xffc994); this.scene.fog.color.set(0xffe2c2);
+      } else if (id === "dalal_street") {
+        this.sun.color.set(0xd9f99d); this.scene.fog.color.set(0xcbe8e0);
+      } else if (id === "bkc_promenade") {
+        this.sun.color.set(0xe0f2fe); this.scene.fog.color.set(0xa5d8ff);
+      } else {
+        this.sun.color.set(0xfff4d6); this.scene.fog.color.set(0x9dd8ff);
+      }
     }
   }
 
@@ -1049,6 +1394,7 @@ class BusinessCity3D {
     } else {
       this.scene.fog.color.set(0x9dd8ff); this.sun.intensity = 2.0; this.sun.color.set(0xfff4d6); this.hemi.intensity = 0.88;
     }
+    // Note: in daytime, let market theme's subtle warm sandstone tone apply cleanly
     this.starsMesh.visible = isNight && !this.rainEnabled;
     this.nightLights.forEach(({ light, bulbMat }) => {
       light.intensity = isNight || isSunset ? 2.2 : 0;

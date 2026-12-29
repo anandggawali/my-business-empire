@@ -48,19 +48,21 @@ export function createGrassTexture(rx = 18, ry = 18) {
 
 export function createSidewalkTexture(rx = 10, ry = 8) {
   const [c, g] = makeCanvas(256, 256);
-  g.fillStyle = "#d9d2c5";
+  g.fillStyle = "#e6d2b3";
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "#b5ad9e";
+  g.strokeStyle = "#bfa47c";
   g.lineWidth = 4;
   for (let y = 0; y <= 256; y += 64) {
     for (let x = 0; x <= 256; x += 64) {
-      g.fillStyle = (x + y) % 128 === 0 ? "#ded8cb" : "#d3cbbe";
+      g.fillStyle = (x + y) % 128 === 0 ? "#eddcc0" : "#e0c8a5";
       g.fillRect(x + 2, y + 2, 60, 60);
       g.strokeRect(x, y, 64, 64);
+      g.fillStyle = "rgba(255,250,238,0.28)";
+      g.fillRect(x + 3, y + 3, 58, 4);
     }
   }
-  for (let i = 0; i < 1600; i++) {
-    g.fillStyle = `rgba(90,80,70,${Math.random() * 0.08})`;
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `rgba(120,90,55,${Math.random() * 0.08})`;
     g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
   return finalizeTex(c, rx, ry);
@@ -101,24 +103,149 @@ export function createGlassTowerTexture(tint = "#5ea3e8", rx = 2, ry = 3) {
   return finalizeTex(c, rx, ry);
 }
 
-export function createSignTexture(title, subtitle = "", bg = "#111827", fg = "#ffffff", accent = "#f59e0b") {
+export function createSignTexture(title, subtitle = "", bg = "#0f172a", fg = "#ffffff", accent = "#fbbf24") {
   const [c, g] = makeCanvas(512, 160);
-  // Rich sign panel with border
+  // Ornate navy & gold plaque inspired by heritage Indian market signboards
   g.fillStyle = bg;
   g.fillRect(0, 0, 512, 160);
   g.strokeStyle = accent;
   g.lineWidth = 10;
-  g.strokeRect(8, 8, 496, 144);
+  roundRect(g, 8, 8, 496, 144, 18);
+  g.stroke();
+  g.strokeStyle = "rgba(255,255,255,0.28)";
+  g.lineWidth = 2;
+  roundRect(g, 20, 20, 472, 120, 12);
+  g.stroke();
+  // Corner gold diamonds
+  g.fillStyle = accent;
+  [[30, 30], [482, 30], [30, 130], [482, 130]].forEach(([dx, dy]) => {
+    g.beginPath(); g.moveTo(dx, dy - 6); g.lineTo(dx + 6, dy); g.lineTo(dx, dy + 6); g.lineTo(dx - 6, dy); g.closePath(); g.fill();
+  });
   g.fillStyle = fg;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.font = "900 44px system-ui, Segoe UI, sans-serif";
+  g.font = "900 42px system-ui, Segoe UI, sans-serif";
   g.fillText(title.slice(0, 20), 256, subtitle ? 64 : 82);
   if (subtitle) {
     g.fillStyle = accent;
-    g.font = "700 24px system-ui, Segoe UI, sans-serif";
+    g.font = "700 22px system-ui, Segoe UI, sans-serif";
     g.fillText(subtitle.slice(0, 32), 256, 114);
   }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function createSandstoneTexture(baseHex = "#edd8b5", mortarHex = "#cfb38c", rx = 3, ry = 2) {
+  const [c, g] = makeCanvas(256, 256);
+  g.fillStyle = mortarHex;
+  g.fillRect(0, 0, 256, 256);
+  const bw = 64, bh = 32;
+  for (let row = 0; row < 8; row++) {
+    const off = row % 2 === 0 ? 0 : bw / 2;
+    for (let col = -1; col < 5; col++) {
+      const colObj = new THREE.Color(baseHex);
+      colObj.offsetHSL(0, 0, (Math.random() - 0.5) * 0.045);
+      g.fillStyle = `#${colObj.getHexString()}`;
+      g.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+      // subtle top sunlit bevel
+      g.fillStyle = "rgba(255,250,235,0.22)";
+      g.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, 3);
+    }
+  }
+  for (let i = 0; i < 1200; i++) {
+    g.fillStyle = `rgba(110,80,45,${Math.random() * 0.07})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  return finalizeTex(c, rx, ry);
+}
+
+export function createAwningTexture(stripeA = "#1d4ed8", stripeB = "#fef9ee", trimHex = "#f59e0b") {
+  const [c, g] = makeCanvas(256, 256);
+  const stripes = 8;
+  const sw = 256 / stripes;
+  for (let i = 0; i < stripes; i++) {
+    g.fillStyle = i % 2 === 0 ? stripeA : stripeB;
+    g.fillRect(i * sw, 0, sw + 1, 256);
+  }
+  // subtle fabric sheen
+  const shade = g.createLinearGradient(0, 0, 0, 256);
+  shade.addColorStop(0, "rgba(0,0,0,0.14)");
+  shade.addColorStop(0.5, "rgba(255,255,255,0.06)");
+  shade.addColorStop(1, "rgba(0,0,0,0.18)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, 256, 256);
+  // gold bottom trim border
+  g.fillStyle = trimHex;
+  g.fillRect(0, 232, 256, 12);
+  g.fillStyle = stripeA;
+  g.fillRect(0, 244, 256, 12);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function createClockTexture() {
+  const [c, g] = makeCanvas(256, 256);
+  g.clearRect(0, 0, 256, 256);
+  g.fillStyle = "#fef9e7";
+  g.beginPath(); g.arc(128, 128, 114, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "#d97706"; g.lineWidth = 14;
+  g.beginPath(); g.arc(128, 128, 110, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = "#1e293b"; g.lineWidth = 4;
+  g.beginPath(); g.arc(128, 128, 96, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.strokeStyle = "#0f172a"; g.lineWidth = i % 3 === 0 ? 7 : 3;
+    g.beginPath();
+    g.moveTo(128 + Math.cos(a) * 76, 128 + Math.sin(a) * 76);
+    g.lineTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90);
+    g.stroke();
+  }
+  // hands set to 10:10
+  g.strokeStyle = "#0f172a"; g.lineCap = "round";
+  g.lineWidth = 9; g.beginPath(); g.moveTo(128, 128); g.lineTo(86, 102); g.stroke();
+  g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128); g.lineTo(176, 86); g.stroke();
+  g.fillStyle = "#d97706"; g.beginPath(); g.arc(128, 128, 10, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createPlazaMedallionTexture() {
+  const [c, g] = makeCanvas(512, 512);
+  g.clearRect(0, 0, 512, 512);
+  const cx = 256, cy = 256;
+  // Outer carved stone ring
+  g.strokeStyle = "#a68053"; g.lineWidth = 18;
+  g.beginPath(); g.arc(cx, cy, 232, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "rgba(239, 223, 192, 0.92)";
+  g.beginPath(); g.arc(cx, cy, 222, 0, Math.PI * 2); g.fill();
+  // Middle sandstone band
+  g.strokeStyle = "#c49a6c"; g.lineWidth = 8;
+  g.beginPath(); g.arc(cx, cy, 185, 0, Math.PI * 2); g.stroke();
+  // 12-petal lotus / compass mandala (inspired by Zaveri Bazaar & Chandni Chowk)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(a);
+    g.fillStyle = i % 2 === 0 ? "rgba(184, 134, 78, 0.55)" : "rgba(217, 179, 130, 0.55)";
+    g.beginPath();
+    g.moveTo(0, -18);
+    g.quadraticCurveTo(32, -96, 0, -172);
+    g.quadraticCurveTo(-32, -96, 0, -18);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(120, 82, 42, 0.35)"; g.lineWidth = 2; g.stroke();
+    g.restore();
+  }
+  g.fillStyle = "#b8864e";
+  g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#f4e6cb";
+  g.beginPath(); g.arc(cx, cy, 16, 0, Math.PI * 2); g.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
