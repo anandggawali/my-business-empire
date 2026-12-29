@@ -175,6 +175,7 @@
 
     const sc = getScene();
     if (sc) {
+      sc.localPlayerId = state.playerId;
       sc.updateAvatar({ img: av.img, accent: av.accent, shirt: av.accent, avatarId: av.id });
       sc.applyMarketTheme(mkt);
       sc.updateShopSign(business.name, `${mkt.shortName} • ${mkt.city}`);

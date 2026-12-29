@@ -592,21 +592,22 @@ class BusinessCity3D {
         spr.material.map = createNameplateTexture(entry.name, `₹${Math.round(entry.daily_sales)} • ${entry.shop_name}`, entry.isKing, entry.color);
         spr.material.needsUpdate = true;
       }
-      // Update live online peers if present
-      if (!entry.isYou && !entry.isAI && !this.rivalMeshes[entry.id]) {
-        let pm = this.peerMeshes[entry.id];
-        if (!pm) {
-          const mesh = createRealisticCharacter({ shirt: entry.color || "#3b82f6", jacket: "#0f172a" });
-          const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: createNameplateTexture(entry.name, entry.shop_name, entry.isKing, entry.color), transparent: true }));
-          spr.scale.set(3.0, 0.88, 1); spr.position.set(0, 2.75, 0); mesh.add(spr);
-          this.scene.add(mesh);
-          pm = { mesh, spr }; this.peerMeshes[entry.id] = pm;
-        }
-        pm.mesh.position.set(entry.x || 2, 0, entry.z || 4);
-        pm.mesh.rotation.y = entry.rot || 0;
-        pm.spr.material.map = createNameplateTexture(entry.name, `₹${Math.round(entry.daily_sales)}`, entry.isKing, entry.color);
-        pm.spr.material.needsUpdate = true;
+      // Never spawn a duplicate peer standee for the local player or overlap at the shop door!
+      if (entry.isYou || entry.isAI || entry.id === this.localPlayerId || this.rivalMeshes[entry.id]) return;
+      let pm = this.peerMeshes[entry.id];
+      if (!pm) {
+        const mesh = createRealisticCharacter({ shirt: entry.color || "#3b82f6", jacket: "#0f172a" });
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: createNameplateTexture(entry.name, entry.shop_name, entry.isKing, entry.color), transparent: true }));
+        spr.scale.set(2.4, 0.72, 1); spr.position.set(0, 2.85, 0); mesh.add(spr);
+        this.scene.add(mesh);
+        pm = { mesh, spr }; this.peerMeshes[entry.id] = pm;
       }
+      const px = Math.abs(entry.x || 0) < 2 && Math.abs(entry.z || 0) < 3 ? 6.5 : (entry.x || 6.5);
+      pm.mesh.position.set(px, 0, entry.z || 4);
+      pm.mesh.rotation.y = entry.rot || 0;
+      pm.mesh.visible = !this.talkMode;
+      pm.spr.material.map = createNameplateTexture(entry.name, `₹${Math.round(entry.daily_sales)}`, entry.isKing, entry.color);
+      pm.spr.material.needsUpdate = true;
     });
   }
 
@@ -633,6 +634,7 @@ class BusinessCity3D {
   enterTalkCamera() {
     this.talkMode = true;
     this.drivingMode = false;
+    Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = false; });
     if (this.playerMesh) {
       this.playerMesh.visible = true;
       this.playerMesh.position.set(-1.15, 0, 0.5);
@@ -649,6 +651,7 @@ class BusinessCity3D {
 
   exitTalkCamera() {
     this.talkMode = false;
+    Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = true; });
     if (this.customerMesh) this.customerMesh.userData.isTalking = false;
   }
 
