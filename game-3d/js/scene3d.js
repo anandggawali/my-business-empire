@@ -1335,6 +1335,9 @@ class BusinessCity3D {
   enterTalkCamera(productId = "teddy_bear") {
     this.talkMode = true;
     this.drivingMode = false;
+    if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(0, null, false);
+    this._carWasVisible = this.playerCar ? this.playerCar.visible : false;
+    if (this.playerCar) this.playerCar.visible = false;
     this.handoffActive = false;
     this.handoffProgress = 0;
     Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = false; });
@@ -1387,6 +1390,7 @@ class BusinessCity3D {
       this.scene.remove(this.showcaseGroup);
       this.showcaseGroup = null;
     }
+    if (this.playerCar && this._carWasVisible) this.playerCar.visible = true;
     Object.values(this.peerMeshes).forEach((pm) => { pm.mesh.visible = true; });
     if (this.customerMesh) this.customerMesh.userData.isTalking = false;
   }
