@@ -39,8 +39,24 @@
       trophies: 0, dailySales: 0, dailyClaimed: false, highestStage: 1, giftedRewards: [],
       avatarId: "young_ceo", activeMarketId: "crawford_market",
       ownedMarkets: ["crawford_market"], activeVehicleId: "gold_sports",
+      builtPlots: [], helpers: [],
     };
   }
+  const SHOP_DESIGNS = [
+    { id: "heritage", name: "Heritage Bazaar", icon: "🏛️", desc: "Sandstone & Royal Blue Awning" },
+    { id: "modern",   name: "Modern Glass Cafe", icon: "🏢", desc: "Sky Blue Glass & Sleek Trim" },
+    { id: "luxury",   name: "Luxury Boutique", icon: "✨", desc: "Midnight Black & Gold Crest" },
+    { id: "megamart", name: "Mega Toy Mart", icon: "🎪", desc: "Vibrant Pink & Gold Canopy" },
+  ];
+  const BIZ_TYPES = [
+    "🧸 Toy Shop", "🛒 Grocery Store", "🥐 Bakery & Cafe", "📱 Electronics Shop", "👗 Clothing Boutique",
+  ];
+  const HELPER_ROSTER = [
+    { name: "Rohan", role: "Sales Helper", wage: 180, passive: 110, avatarId: "finance_wizard" },
+    { name: "Priya", role: "Store Manager", wage: 280, passive: 195, avatarId: "young_ceo" },
+    { name: "Amit", role: "Stock Clerk", wage: 150, passive: 85, avatarId: "stock_analyst" },
+    { name: "Sneha", role: "Brand Host", wage: 220, passive: 145, avatarId: "fashion_designer" },
+  ];
   function loadMeta() {
     try { return { ...defaultMeta(), ...(JSON.parse(localStorage.getItem(META_KEY) || "null") || {}) }; }
     catch (_) { return defaultMeta(); }
@@ -193,6 +209,13 @@
         sc.setPlayerVehicle(state.meta.activeVehicleId);
       }
       sc.setKingTrophyVisible((state.meta.trophies || 0) > 0);
+      // Restore all built plot shops & hired helper NPCs in 3D!
+      (state.meta.builtPlots || []).forEach((bp) => {
+        if (sc.buildShopOnPlot) sc.buildShopOnPlot(bp.plotId, bp.designId, bp.name, bp.bizType);
+      });
+      (state.meta.helpers || []).forEach((h) => {
+        if (sc.spawnHelperAtShop) sc.spawnHelperAtShop(h.shopKey, h.name, h.wage, h.x, h.z, h.avatarId);
+      });
       sc.setQuality(settings.graphics_quality || "medium");
     }
     updateDailyAndRankHUD();
@@ -230,15 +253,46 @@
   // ---------- Startup ----------
   async function boot() {
     // Wait for ES module 3D scene to mount and hook clicks/sync
+    let activeProximityRoute = null;
     const hookScene = setInterval(() => {
       const sc = getScene();
       if (sc) {
         sc.onBuildingClick = (route) => { AUDIO.playPop(); handleRoute(route); };
         sc.onMoveSync = (x, z, rot) => pushMP(x, z, rot);
+        sc.onProximity = (near) => {
+          const cta = $("proximity-cta");
+          if (!cta) return;
+          if (near) {
+            activeProximityRoute = near.id;
+            cta.textContent = near.label;
+            cta.classList.remove("hidden");
+          } else {
+            activeProximityRoute = null;
+            cta.classList.add("hidden");
+          }
+        };
         if (state.game) updateHUD();
         clearInterval(hookScene);
       }
     }, 150);
+
+    const pCta = $("proximity-cta");
+    if (pCta) pCta.addEventListener("click", () => { if (activeProximityRoute) { AUDIO.playPop(); handleRoute(activeProximityRoute); } });
+
+    // Passive income ticker for hired helpers (every 16s!)
+    setInterval(async () => {
+      if (!state.game || !state.playerId || !(state.meta.helpers || []).length) return;
+      const earned = state.meta.helpers.reduce((sum, h) => sum + (h.passive || 90), 0);
+      if (earned > 0 && useLocalBackend) {
+        try {
+          await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: earned, tx_type: "sale", profit_delta: earned, description: `Helpers earned sales (${state.meta.helpers.length} staff)` }) });
+          state.meta.dailySales = (state.meta.dailySales || 0) + earned;
+          saveMeta();
+          await refreshState();
+          toast(`👷 Helpers earned +${fmt(earned)}!`, "good");
+        } catch (_) {}
+      }
+    }, 16000);
 
     try { const h = await api("/health"); state.aiMode = h.ai_mode || "mock_dev"; }
     catch (_) { useLocalBackend = true; }
@@ -275,15 +329,43 @@
     $("daily-hud-card").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
     $("hud-trophy-pill").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
 
-    const fleetBtn = $("btn-fleet-open");
-    if (fleetBtn) fleetBtn.addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); openRewardsPanel(); });
-    $("btn-drive-toggle").addEventListener("click", () => {
+    const droneBtn = $("btn-drone-toggle");
+    if (droneBtn) {
+      droneBtn.addEventListener("click", () => {
+        const sc = getScene();
+        if (!sc || !sc.setDroneMode) return;
+        const on = sc.setDroneMode(!sc.droneMode);
+        $("drone-banner")?.classList.toggle("hidden", !on);
+        droneBtn.textContent = on ? "🚶 Exit Drone" : "🛸 Drone";
+        if (on) {
+          state.driving = false;
+          $("btn-drive-toggle").textContent = "🚗 Drive";
+          const dtb = $("btn-drive-thumb"); if (dtb) dtb.textContent = "🚗 Drive";
+          toast("Drone Overview ON! Tap any glowing FOR SALE plot to negotiate & build!", "good");
+        }
+        AUDIO.playPop();
+      });
+    }
+    const toggleDriveFn = () => {
       const sc = getScene();
       if (!sc) return;
+      sc.ownsCar = true;
+      if (sc.playerCar) sc.playerCar.visible = true;
+      sc.setDroneMode && sc.setDroneMode(false);
+      $("drone-banner")?.classList.add("hidden");
+      if (droneBtn) droneBtn.textContent = "🛸 Drone";
       state.driving = sc.setDriving(!state.driving);
-      $("btn-drive-toggle").textContent = state.driving ? "🚶 Walk" : "🚗 Drive";
-      toast(state.driving ? "Driving your 3D Sports Car! WASD to drive, H to honk!" : "Walking on foot.", "good");
-    });
+      const lbl = state.driving ? "🚶 Walk" : "🚗 Drive";
+      $("btn-drive-toggle").textContent = lbl;
+      const dtb = $("btn-drive-thumb"); if (dtb) dtb.textContent = lbl;
+      AUDIO.playHorn(state.meta.activeVehicleId || "gold_sports");
+      toast(state.driving ? "Driving your Royal Vehicle! Left thumb move, right thumb HORN!" : "Walking on foot.", "good");
+    };
+    const driveThumb = $("btn-drive-thumb");
+    if (driveThumb) driveThumb.addEventListener("click", toggleDriveFn);
+    const fleetBtn = $("btn-fleet-open");
+    if (fleetBtn) fleetBtn.addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); openRewardsPanel(); });
+    $("btn-drive-toggle").addEventListener("click", toggleDriveFn);
     const hornBtn = $("btn-horn");
     if (hornBtn) {
       hornBtn.addEventListener("click", () => {
@@ -367,6 +449,9 @@
 
   function handleRoute(r) {
     if (r === "customer") openTalkMode(true);
+    else if (r === "myshops") openMyShopsPanel();
+    else if (r === "airport") openFlightPanel();
+    else if (r && r.startsWith("plot:")) openPlotBuilder(r.slice(5));
     else if (r === "map") openMarketMapPanel();
     else if (r === "compete") openCompetePanel();
     else if (r === "suppliers") openSuppliersPanel();
@@ -376,6 +461,171 @@
     else if (r === "rewards") openRewardsPanel();
     else if (r === "stages") openStagesPanel();
     else if (r === "more") openMoreMenu();
+  }
+
+  function flyToTarget(title, sub, onArrive) {
+    const ov = $("flight-overlay");
+    $("flight-title").textContent = title;
+    $("flight-sub").textContent = sub;
+    ov.classList.remove("hidden");
+    AUDIO.playLevelUp();
+    setTimeout(() => {
+      ov.classList.add("hidden");
+      if (onArrive) onArrive();
+    }, 1250);
+  }
+
+  function openFlightPanel() {
+    const plots = state.meta.builtPlots || [];
+    const markets = (state.meta.ownedMarkets || []).map((id) => DATA.getMarket(id));
+    openPanel("✈️ Empire Airways — Private Jet", "Fly directly to your old shop, new market branches, or wholesale hub!", `
+      <div class="grid-2">
+        <div class="sub-card"><h4>🏪 Main HQ Shop</h4><div class="muted">Crawford Plaza Center</div><button class="btn btn-primary btn-sm" data-fly="0,2.1,Main HQ Shop">✈️ Fly Now</button></div>
+        <div class="sub-card"><h4>🚚 Wholesale Supplier Hub</h4><div class="muted">Negotiate Bulk Stock</div><button class="btn btn-secondary btn-sm" data-fly="-38,-0.2,Wholesale Hub">✈️ Fly Now</button></div>
+        ${markets.map((m) => `<div class="sub-card"><h4>📍 ${m.shortName}</h4><div class="muted">${m.city} • ${m.priceMult}× Prices</div><button class="btn btn-success btn-sm" data-flymkt="${m.id}">✈️ Fly to Market</button></div>`).join("")}
+        ${plots.map((bp) => `<div class="sub-card"><h4>🏬 ${bp.name}</h4><div class="muted">${bp.bizType}</div><button class="btn btn-primary btn-sm" data-fly="${bp.x},${bp.z + 4.5},${bp.name}">✈️ Fly to Shop</button></div>`).join("")}
+      </div>`);
+    document.querySelectorAll("[data-fly]").forEach((b) => b.addEventListener("click", () => {
+      const [fx, fz, name] = b.dataset.fly.split(",");
+      closePanel();
+      flyToTarget(`Flying to ${name}...`, "Empire Airways Private Jet", () => {
+        getScene()?.teleportTo(Number(fx), Number(fz));
+        $("drone-banner")?.classList.add("hidden");
+        toast(`Arrived at ${name}!`, "good");
+      });
+    }));
+    document.querySelectorAll("[data-flymkt]").forEach((b) => b.addEventListener("click", () => {
+      const m = DATA.getMarket(b.dataset.flymkt);
+      closePanel();
+      flyToTarget(`Flying to ${m.shortName}...`, m.city, () => {
+        state.meta.activeMarketId = m.id; saveMeta();
+        getScene()?.teleportTo(0, 2.1);
+        updateHUD();
+        toast(`Welcome to ${m.shortName}!`, "good");
+      });
+    }));
+  }
+
+  function openPlotBuilder(plotId) {
+    const plots = window.MBE_WORLD_PLOTS || [];
+    const plot = plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    if ((state.meta.builtPlots || []).some((bp) => bp.plotId === plotId)) { openMyShopsPanel(); return; }
+    let currentAsk = plot.askPrice;
+    let chosenDesign = "heritage";
+    let chosenBiz = BIZ_TYPES[0];
+    let negMsg = `Welcome! ${plot.name} has ${plot.traffic}. Asking ${fmt(currentAsk)}. Make an offer!`;
+    const render = () => {
+      openPanel(`🏗️ Buy & Build: ${plot.name}`, `${plot.traffic} • Passive Bonus ${plot.bonus} • Your Cash: ${fmt(state.game.finance.cash)}`, `
+        <div class="sub-card" style="display:flex;gap:12px;align-items:center;background:#fffbeb;border:2px solid #f59e0b;margin-bottom:10px;">
+          <img src="./assets/art/char_realestate_tycoon.jpg" alt="Real Estate Tycoon" style="width:62px;height:62px;border-radius:14px;object-fit:cover;object-position:top;" />
+          <div>
+            <strong>Real Estate Tycoon (Broker)</strong>
+            <div id="plot-neg-msg" style="font-size:13px;font-weight:700;color:#78350f;">"${negMsg}"</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+          <input id="plot-offer-in" type="number" class="input" style="max-width:130px;" value="${Math.round(currentAsk * 0.9)}" />
+          <button id="btn-plot-neg" class="btn btn-secondary btn-sm">🗣️ Negotiate Price</button>
+          <span class="mini-pill">Current Price: ${fmt(currentAsk)}</span>
+        </div>
+        <div class="field"><label>New Shop Name</label><input id="plot-shop-name" class="input" value="${plot.name.split(" ")[0]} Mart" /></div>
+        <div class="field"><label>Business Type</label><select id="plot-biz" class="select">${BIZ_TYPES.map((t) => `<option ${t === chosenBiz ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <h4 style="margin:8px 0 6px;">Choose Shop Design</h4>
+        <div class="grid-4" style="margin-bottom:12px;">
+          ${SHOP_DESIGNS.map((d) => `<button type="button" class="sub-card" data-pd="${d.id}" style="cursor:pointer;text-align:center;border:2px solid ${chosenDesign === d.id ? "#ff6b35" : "var(--border)"}"><div style="font-size:22px;">${d.icon}</div><strong style="font-size:11px;">${d.name}</strong><div class="muted" style="font-size:10px;">${d.desc}</div></button>`).join("")}
+        </div>
+        <button id="btn-plot-buy" class="btn btn-success btn-lg" style="width:100%;">🏗️ Pay ${fmt(currentAsk)} &amp; Build Shop Now!</button>`);
+      document.querySelectorAll("[data-pd]").forEach((b) => b.addEventListener("click", () => {
+        chosenDesign = b.dataset.pd;
+        chosenBiz = $("plot-biz")?.value || chosenBiz;
+        render();
+      }));
+      $("btn-plot-neg").addEventListener("click", () => {
+        const offer = Math.round(Number($("plot-offer-in").value || 0));
+        if (offer >= currentAsk) {
+          currentAsk = offer;
+          negMsg = `Deal! ${fmt(currentAsk)} works for me. Ready to build!`;
+        } else if (offer >= plot.minPrice) {
+          currentAsk = offer;
+          negMsg = `You drive a smart bargain! Deal at ${fmt(currentAsk)}!`;
+        } else {
+          const counter = Math.round((plot.minPrice + currentAsk) / 2);
+          currentAsk = counter;
+          negMsg = `Too low for this prime plot! Best I can do is ${fmt(counter)}.`;
+        }
+        VOICE.speak(negMsg, I18N.getLocale(), 0.96, 1.0);
+        render();
+      });
+      $("btn-plot-buy").addEventListener("click", async () => {
+        const sName = ($("plot-shop-name")?.value || "My Shop").trim();
+        const bType = $("plot-biz")?.value || chosenBiz;
+        try {
+          if (useLocalBackend) {
+            await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: -currentAsk, tx_type: "property", profit_delta: 0, description: `Bought plot & built: ${sName}` }) });
+          }
+          state.meta.builtPlots = [...(state.meta.builtPlots || []), { plotId: plot.id, name: sName, designId: chosenDesign, bizType: bType, paidPrice: currentAsk, x: plot.x, z: plot.z }];
+          saveMeta();
+          getScene()?.buildShopOnPlot(plot.id, chosenDesign, sName, bType);
+          getScene()?.setDroneMode(false);
+          $("drone-banner")?.classList.add("hidden");
+          const db = $("btn-drone-toggle"); if (db) db.textContent = "🛸 Drone";
+          closePanel();
+          await refreshState();
+          showCelebration("🏗️", "NEW SHOP BUILT!", `${sName} (${bType}) is now open at ${plot.name}!`, `Paid ${fmt(currentAsk)} • Hire a Helper in 🏢 Shops!`);
+        } catch (err) { AUDIO.playSad(); toast(err.message, "bad"); }
+      });
+    };
+    VOICE.speak(negMsg, I18N.getLocale(), 0.96, 1.0);
+    render();
+  }
+
+  function openMyShopsPanel() {
+    const plots = state.meta.builtPlots || [];
+    const helpers = state.meta.helpers || [];
+    const allShops = [
+      { key: "hq_main", name: state.game.business.name, biz: "Main HQ Toy Shop", x: 0, z: 2.1, hx: 3.1, hz: 1.4 },
+      ...plots.map((bp) => ({ key: bp.plotId, name: bp.name, biz: bp.bizType, x: bp.x, z: bp.z + 4.5, hx: bp.x + 2.9, hz: bp.z + 2.2 })),
+    ];
+    openPanel("🏢 My Shops, Staff Helpers & Jets", `Shops: ${allShops.length} • Helpers: ${helpers.length} • Daily Wage: ${fmt(helpers.reduce((a, h) => a + h.wage, 0))}/day`, `
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <button id="ms-drone" class="btn btn-secondary btn-sm">🛸 Open Drone View (Buy New Plot)</button>
+        <button id="ms-fly" class="btn btn-primary btn-sm">✈️ Private Jet Travel</button>
+      </div>
+      <div class="grid-2">${allShops.map((s) => {
+        const hired = helpers.find((h) => h.shopKey === s.key);
+        return `<div class="sub-card">
+          <h4>🏬 ${s.name}</h4>
+          <div class="muted" style="margin-bottom:6px;">${s.biz}</div>
+          ${hired
+            ? `<div style="background:#dcfce7;padding:6px 8px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:6px;">👷 ${hired.name} (${hired.role}) • ${fmt(hired.wage)}/day • +${fmt(hired.passive)}/16s</div>`
+            : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">${HELPER_ROSTER.slice(0, 2).map((hr) => `<button class="btn btn-success btn-sm" data-hire="${s.key}|${s.name}|${hr.name}|${hr.role}|${hr.wage}|${hr.passive}|${hr.avatarId}|${s.hx}|${s.hz}">👷 Hire ${hr.name} (${fmt(hr.wage)}/d)</button>`).join("")}</div>`
+          }
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" data-vis="${s.x},${s.z}">🚗 Go There</button>
+            <button class="btn btn-secondary btn-sm" data-jet="${s.x},${s.z},${s.name}">✈️ Fly</button>
+          </div>
+        </div>`;
+      }).join("")}</div>`);
+    $("ms-drone").addEventListener("click", () => { closePanel(); $("btn-drone-toggle")?.click(); });
+    $("ms-fly").addEventListener("click", () => openFlightPanel());
+    document.querySelectorAll("[data-vis]").forEach((b) => b.addEventListener("click", () => {
+      const [vx, vz] = b.dataset.vis.split(",").map(Number);
+      closePanel(); getScene()?.teleportTo(vx, vz); toast("Arrived at your shop!", "good");
+    }));
+    document.querySelectorAll("[data-jet]").forEach((b) => b.addEventListener("click", () => {
+      const [vx, vz, nm] = b.dataset.jet.split(",");
+      closePanel(); flyToTarget(`Flying to ${nm}...`, "Empire Airways", () => getScene()?.teleportTo(Number(vx), Number(vz)));
+    }));
+    document.querySelectorAll("[data-hire]").forEach((b) => b.addEventListener("click", () => {
+      const [shopKey, shopName, name, role, wage, passive, avatarId, hx, hz] = b.dataset.hire.split("|");
+      state.meta.helpers = [...(state.meta.helpers || []), { shopKey, shopName, name, role, wage: Number(wage), passive: Number(passive), avatarId, x: Number(hx), z: Number(hz) }];
+      saveMeta();
+      getScene()?.spawnHelperAtShop(shopKey, name, Number(wage), Number(hx), Number(hz), avatarId);
+      AUDIO.playLevelUp();
+      toast(`Hired ${name} for ${shopName}! Wage ${fmt(wage)}/day.`, "good");
+      openMyShopsPanel();
+    }));
   }
 
   function setupJoystick() {
@@ -797,11 +1047,17 @@
       const top = MP.getLeaderboard()[0];
       const won = top?.isYou && top.daily_sales > 0;
       if (won) state.meta.trophies = (state.meta.trophies || 0) + 1;
+      const totalWages = (state.meta.helpers || []).reduce((s, h) => s + Number(h.wage || 0), 0);
+      if (totalWages > 0 && useLocalBackend) {
+        try {
+          await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: -Math.min(totalWages, Number(state.game.finance.cash || 0)), tx_type: "salary", profit_delta: -totalWages, description: `Daily wages (${state.meta.helpers.length} helpers)` }) });
+        } catch (_) {}
+      }
       state.meta.dailySales = 0; state.meta.dailyClaimed = false; saveMeta();
       MP.resetDailySales(won ? null : top?.id);
       await api(`/day/advance?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
       await refreshState(); closePanel();
-      showCelebration(won ? "🏆" : "👑", won ? "BUSINESS KING OF THE DAY!" : `${top?.name || "Rival"} Won Today!`, won ? "You earned a Golden Trophy!" : "Sell more tomorrow to claim the crown!", `Day ${state.game.player.day_number} Started!`);
+      showCelebration(won ? "🏆" : "👑", won ? "BUSINESS KING OF THE DAY!" : `${top?.name || "Rival"} Won Today!`, won ? "You earned a Golden Trophy!" : "Sell more tomorrow to claim the crown!", `Day ${state.game.player.day_number}${totalWages > 0 ? ` • Wages paid ${fmt(totalWages)}` : ""}`);
     });
   }
 
@@ -819,7 +1075,15 @@
   function openSuppliersPanel() {
     const { suppliers, products } = state.catalog;
     const toyProducts = products.filter((p) => p.category_id === "toy_shop");
-    openPanel("🚚 Wholesale Suppliers", "Compare MOQ, bulk discounts & negotiate!", `
+    openPanel("🚚 Grand Wholesale Superstore (Supplier Raj)", "Walk or drive to the West Wholesale Hub • Negotiate bulk discounts with voice!", `
+      <div class="sub-card" style="display:flex;gap:12px;align-items:center;background:#eff6ff;border:2px solid #2563eb;margin-bottom:10px;">
+        <img src="./assets/art/char_finance_wizard.jpg" alt="Supplier Raj" style="width:58px;height:58px;border-radius:14px;object-fit:cover;object-position:top;" />
+        <div style="flex:1;">
+          <strong>Supplier Raj — Wholesale Depot Manager</strong>
+          <div id="sup-greeting" class="muted" style="font-weight:700;color:#1e3a8a;">"Welcome to our Wholesale Hub! Negotiate bulk orders &amp; load them into your vehicle!"</div>
+        </div>
+        <button id="btn-sup-visit" class="btn btn-secondary btn-sm">🚗 Drive There</button>
+      </div>
       <div class="grid-2" style="margin-bottom:10px;">
         <div class="field"><label>Supplier</label><select id="sup-sel" class="select">${suppliers.map((s) => `<option value="${s.id}">${s.name} (Deliv ${fmt(s.delivery_charge)})</option>`).join("")}</select></div>
         <div class="field"><label>Product</label><select id="sup-prod" class="select">${toyProducts.map((p) => `<option value="${p.id}">${p.icon} ${p.name} (${fmt(p.base_cost)})</option>`).join("")}</select></div>
@@ -830,9 +1094,14 @@
       </div>
       <div id="sup-reply" class="muted hidden" style="padding:8px;border-radius:10px;background:#f0fdf4;margin-bottom:10px;font-weight:700;"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button id="btn-sup-neg" class="btn btn-secondary btn-sm">💬 Negotiate</button>
-        <button id="btn-sup-buy" class="btn btn-success btn-sm">🛒 Buy Stock</button>
+        <button id="btn-sup-neg" class="btn btn-secondary btn-sm">🗣️ Negotiate (Voice)</button>
+        <button id="btn-sup-buy" class="btn btn-success btn-sm">🛒 Buy &amp; Load Stock</button>
       </div>`);
+    $("btn-sup-visit").addEventListener("click", () => {
+      closePanel();
+      getScene()?.teleportTo(-38, -0.2);
+      toast("Arrived at Wholesale Hub! Talk to Supplier Raj.", "good");
+    });
     $("btn-sup-neg").addEventListener("click", async () => {
       try {
         const r = await api("/suppliers/negotiate", { method: "POST", body: JSON.stringify({ player_id: state.playerId, business_id: state.game.business.id, supplier_id: $("sup-sel").value, product_id: $("sup-prod").value, quantity: Number($("sup-qty").value), offer_unit_price: Number($("sup-offer").value) }) });
@@ -931,10 +1200,12 @@
   }
 
   function openMoreMenu() {
-    openPanel("✨ Explore", "Switch avatar, markets, gifts, stages & reset", `<div class="grid-3">
+    openPanel("✨ Explore", "Switch avatar, markets, gifts, planes, helpers & reset", `<div class="grid-3">
+      <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="myshops"><div style="font-size:24px;">🏢</div><h4>My Shops &amp; Staff</h4></button>
+      <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="airport"><div style="font-size:24px;">✈️</div><h4>Empire Airways</h4></button>
       <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="map"><div style="font-size:24px;">🗺️</div><h4>India Map</h4></button>
       <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="stages"><div style="font-size:24px;">🏗️</div><h4>Stages</h4></button>
-      <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="rewards"><div style="font-size:24px;">🏎️</div><h4>Cars &amp; Gifts</h4></button>
+      <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="rewards"><div style="font-size:24px;">🚘</div><h4>Royal Fleet</h4></button>
       <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="avatar"><div style="font-size:24px;">🧑</div><h4>Switch Avatar</h4></button>
       <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="academy"><div style="font-size:24px;">🎓</div><h4>Academy</h4></button>
       <button class="sub-card" style="cursor:pointer;text-align:center;" data-go="reset"><div style="font-size:24px;">🔄</div><h4>New Game</h4></button>

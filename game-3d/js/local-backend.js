@@ -502,6 +502,30 @@ window.MBE_LOCAL_BACKEND = (() => {
       return { completed_lessons: p.stats.completed_lessons };
     }
 
+    if (path === "/wallet/tx" && method === "POST") {
+      const p = db.players[body.player_id];
+      if (!p) throw new Error("Player not found.");
+      const amt = round2(Number(body.amount || 0));
+      if (amt < 0 && p.player.cash_balance + amt < 0) {
+        throw new Error(`Not enough cash! Need ${fmtINR(-amt)}.`);
+      }
+      p.player.cash_balance = round2(p.player.cash_balance + amt);
+      if (amt > 0 && body.tx_type === "sale") p.totals.revenue = round2(p.totals.revenue + amt);
+      if (amt < 0 && (body.tx_type === "salary" || body.tx_type === "expense")) p.totals.expenses = round2(p.totals.expenses + Math.abs(amt));
+      p.transactions.unshift({
+        id: "tx_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+        tx_type: body.tx_type || (amt >= 0 ? "sale" : "property"),
+        amount: toStr(amt),
+        profit_delta: toStr(body.profit_delta != null ? Number(body.profit_delta) : amt),
+        description: body.description || "Empire transaction",
+        day_number: p.player.day_number,
+        created_at: new Date().toISOString(),
+      });
+      if (p.transactions.length > 80) p.transactions.length = 80;
+      saveDB(db);
+      return { cash_balance: toStr(p.player.cash_balance) };
+    }
+
     throw new Error(`Unsupported route in standalone mode: ${path}`);
   }
 

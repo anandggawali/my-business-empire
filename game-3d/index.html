@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <title>MY BUSINESS EMPIRE — Real 3D Open-World Business Game</title>
-  <link rel="stylesheet" href="./css/game.css?v=4.2" />
+  <link rel="stylesheet" href="./css/game.css?v=5.0" />
 </head>
 <body>
   <!-- Living 2.5D Open-World Market Plaza (Uses REAL Character & Market Artworks!) -->
@@ -60,9 +60,9 @@
           <div class="stat-pill lvl"><span id="hud-stage">S1</span> • <span id="hud-market-chip">Crawford</span></div>
         </div>
         <div class="hud-right">
+          <button id="btn-drone-toggle" class="icon-btn" style="background:linear-gradient(135deg,#0284c7,#0f172a);color:#7dd3fc;border:1px solid #38bdf8;" title="Drone Overview — Buy & Build Shops!">🛸 Drone</button>
           <button id="btn-fleet-open" class="icon-btn" style="background:linear-gradient(135deg,#18294c,#25508a);color:#fde68a;border:1px solid #e8be66;" title="Royal Fleet & Cars">🚘 Fleet</button>
           <button id="btn-drive-toggle" class="icon-btn drive-btn hidden" title="Drive Sports Car">🚗 Drive</button>
-          <button id="btn-horn" class="icon-btn" title="Honk Horn (H)">📯</button>
           <span id="hud-ai-badge" class="ai-badge-pill mock">Rule-Based</span>
           <button id="btn-landscape" class="icon-btn" title="Fullscreen Landscape Mode">⛶</button>
           <button id="btn-time-toggle" class="icon-btn" title="Day / Sunset / Night">☀️</button>
@@ -95,14 +95,27 @@
       </div>
     </div>
 
-    <!-- Touch Virtual Joystick -->
+    <!-- Touch Virtual Joystick (Left Thumb) -->
     <div id="joystick-zone" class="joystick-zone" aria-label="Movement Joystick">
       <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
+    <!-- Right-Thumb Horn & Drive Controls (Opposite Side for Easy Two-Thumb Play!) -->
+    <div class="right-thumb-pad">
+      <button id="btn-drive-thumb" class="drive-pad-pill" title="Drive / Exit Vehicle">🚗 Drive</button>
+      <button id="btn-horn" class="horn-pad-btn" title="Honk Horn (H)" aria-label="Honk Horn"><span>📯</span>HORN</button>
+    </div>
+
+    <!-- Floating Context Action (Wholesale Shop / Airport Jet / Buy Plot) -->
+    <button id="proximity-cta" class="proximity-cta hidden">🚚 Enter Wholesale Shop!</button>
+
+    <!-- Drone Mode Banner -->
+    <div id="drone-banner" class="drone-banner hidden">🛸 DRONE VIEW — Tap any glowing FOR SALE plot to negotiate &amp; build a shop!</div>
+
     <!-- Bottom Navigation Dock -->
     <nav class="hud-dock">
       <button class="dock-btn accent" data-panel="customer"><span class="dock-ico">🗣️</span><span data-i18n="serve_customer">Talk</span></button>
+      <button class="dock-btn" data-panel="myshops"><span class="dock-ico">🏢</span><span>Shops</span></button>
       <button class="dock-btn" data-panel="map"><span class="dock-ico">🗺️</span><span>Map</span></button>
       <button class="dock-btn" data-panel="compete"><span class="dock-ico">🏆</span><span>Compete</span></button>
       <button class="dock-btn" data-panel="suppliers"><span class="dock-ico">🚚</span><span data-i18n="suppliers">Stock</span></button>
@@ -179,17 +192,24 @@
     </div>
   </div>
 
+  <!-- Airplane Flight Transition Overlay -->
+  <div id="flight-overlay" class="flight-overlay hidden">
+    <div class="flight-plane">✈️</div>
+    <h2 id="flight-title" style="margin:0;">Flying to Market...</h2>
+    <p id="flight-sub" style="margin:0;opacity:0.88;font-weight:700;">Empire Airways</p>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Scripts (REAL 3D Three.js Open-World City + 7 Real Character Artworks + 6 Indian Markets!) -->
-  <script src="./js/config.js?v=4.2"></script>
-  <script src="./js/i18n.js?v=4.2"></script>
-  <script src="./js/audio.js?v=4.2"></script>
-  <script src="./js/voice.js?v=4.2"></script>
-  <script src="./js/markets.js?v=4.2"></script>
-  <script src="./js/multiplayer.js?v=4.2"></script>
-  <script src="./js/local-backend.js?v=4.2"></script>
-  <script type="module" src="./js/scene3d.js?v=4.2"></script>
-  <script src="./js/app.js?v=4.2"></script>
+  <!-- Scripts (REAL 3D Three.js Open-World City + 7 Real Character Artworks + 6 Real Vehicle Artworks + 6 Indian Markets!) -->
+  <script src="./js/config.js?v=5.0"></script>
+  <script src="./js/i18n.js?v=5.0"></script>
+  <script src="./js/audio.js?v=5.0"></script>
+  <script src="./js/voice.js?v=5.0"></script>
+  <script src="./js/markets.js?v=5.0"></script>
+  <script src="./js/multiplayer.js?v=5.0"></script>
+  <script src="./js/local-backend.js?v=5.0"></script>
+  <script type="module" src="./js/scene3d.js?v=5.0"></script>
+  <script src="./js/app.js?v=5.0"></script>
 </body>
 </html>

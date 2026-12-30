@@ -12,6 +12,36 @@ import {
 } from "./textures.js";
 import { animateRealisticCharacter, createRealisticCharacter, pulseCharacterMouth, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
 
+// Exact uploaded Royal Navy, Gold & Cream vehicle artworks rendered as live animated transparent 3D cutouts!
+const VEH_TEX_LOADER = new THREE.TextureLoader();
+const VEHICLE_SPECS = {
+  luxury_suv:      { img: "./assets/vehicles/veh_luxury_suv.png",      h: 2.35, asp: 333 / 272, halfLen: 1.95 },
+  gold_sports:     { img: "./assets/vehicles/veh_gold_sports.png",     h: 1.72, asp: 317 / 181, halfLen: 1.75 },
+  royal_sedan:     { img: "./assets/vehicles/veh_royal_sedan.png",     h: 2.25, asp: 325 / 277, halfLen: 1.95 },
+  premium_express: { img: "./assets/vehicles/veh_premium_express.png", h: 2.55, asp: 341 / 280, halfLen: 2.00 },
+  solar_ev_van:    { img: "./assets/vehicles/veh_solar_ev_van.png",    h: 2.38, asp: 323 / 255, halfLen: 2.00 },
+  royal_auto:      { img: "./assets/vehicles/veh_royal_auto.png",      h: 2.25, asp: 267 / 269, halfLen: 1.28 },
+};
+const VEHICLE_BASE_TEX = {};
+function getVehicleTexture(type) {
+  const key = VEHICLE_SPECS[type] ? type : "gold_sports";
+  if (!VEHICLE_BASE_TEX[key]) {
+    const tex = VEH_TEX_LOADER.load(VEHICLE_SPECS[key].img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    VEHICLE_BASE_TEX[key] = tex;
+  }
+  return VEHICLE_BASE_TEX[key].clone();
+}
+
+export const WORLD_PLOTS = [
+  { id: "plot_west_plaza",  name: "West Market Corner",  x: -18, z: -12, askPrice: 2200, minPrice: 1750, traffic: "High Footfall", bonus: "+₹180/day" },
+  { id: "plot_east_plaza",  name: "East Arcade Corner",  x:  18, z: -12, askPrice: 2500, minPrice: 2000, traffic: "Prime Arcade",  bonus: "+₹220/day" },
+  { id: "plot_north_ave",   name: "North Boulevard Lot", x:   0, z: -26, askPrice: 3400, minPrice: 2700, traffic: "Skyline View",  bonus: "+₹280/day" },
+  { id: "plot_south_west",  name: "Parkside West Plot",  x: -22, z:  24, askPrice: 2800, minPrice: 2250, traffic: "Family Zone",   bonus: "+₹240/day" },
+  { id: "plot_south_east",  name: "Parkside East Plot",  x:  22, z:  24, askPrice: 3200, minPrice: 2600, traffic: "Showroom Row",  bonus: "+₹270/day" },
+  { id: "plot_airport_hub", name: "Airport VIP Plaza",   x:  44, z:  -5, askPrice: 4800, minPrice: 3900, traffic: "Global Flyers", bonus: "+₹380/day" },
+];
+
 class BusinessCity3D {
   constructor(container) {
     this.container = container;
@@ -113,24 +143,29 @@ class BusinessCity3D {
   }
 
   _buildOpenWorld() {
-    const grassTex = createGrassTexture(24, 24);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), this._mat(0xffffff, 0.96, 0, grassTex));
+    this.droneMode = false;
+    this.plotMeshes = {};
+    this.builtPlotShops = {};
+    this.helperMeshes = {};
+    this.lastProximityKey = "";
+    const grassTex = createGrassTexture(36, 36);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), this._mat(0xffffff, 0.96, 0, grassTex));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
     this.groundMesh = ground;
 
-    // Distant realistic rolling hills / mountain ring
-    for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2;
-      const dist = 88 + (i % 3) * 14;
-      const r = 18 + (i % 4) * 7;
+    // Distant realistic rolling hills / mountain ring around the huge expanded city
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2;
+      const dist = 122 + (i % 3) * 18;
+      const r = 22 + (i % 4) * 8;
       const hill = new THREE.Mesh(
-        new THREE.ConeGeometry(r, 14 + (i % 3) * 10, 7),
+        new THREE.ConeGeometry(r, 16 + (i % 3) * 12, 7),
         this._mat(i % 2 === 0 ? 0x3b7a57 : 0x4b8f64, 0.98)
       );
-      hill.position.set(Math.cos(ang) * dist, 5, Math.sin(ang) * dist);
-      hill.scale.set(1.4, 1, 1.4);
+      hill.position.set(Math.cos(ang) * dist, 6, Math.sin(ang) * dist);
+      hill.scale.set(1.5, 1, 1.5);
       this.scene.add(hill);
     }
 
@@ -159,12 +194,16 @@ class BusinessCity3D {
     );
     fRing.rotation.x = -Math.PI / 2; fRing.position.set(0, 0.115, 18.8); this.scene.add(fRing);
 
-    // Main boulevard + cross avenue (textured asphalt)
-    const roadTexH = createAsphaltTexture(18, 1);
-    const roadTexV = createAsphaltTexture(1, 14);
-    this._box(180, 0.08, 7.6, 0xffffff, 0, 0.03, 9.2, this.scene, { map: roadTexH, cast: false });
-    this._box(7.0, 0.08, 150, 0xffffff, -21, 0.03, 0, this.scene, { map: roadTexV, cast: false });
-    this._box(7.0, 0.08, 150, 0xffffff, 22, 0.03, 0, this.scene, { map: roadTexV, cast: false });
+    // Main boulevard + North Market Avenue + extended cross avenues (BIG explorable world!)
+    const roadTexH = createAsphaltTexture(24, 1);
+    const roadTexV = createAsphaltTexture(1, 18);
+    this._box(230, 0.08, 7.6, 0xffffff, 0, 0.03, 9.2, this.scene, { map: roadTexH, cast: false });
+    this._box(210, 0.08, 6.2, 0xffffff, 0, 0.03, -18.5, this.scene, { map: roadTexH, cast: false });
+    this._box(7.0, 0.08, 175, 0xffffff, -26, 0.03, 0, this.scene, { map: roadTexV, cast: false });
+    this._box(7.0, 0.08, 175, 0xffffff, 26, 0.03, 0, this.scene, { map: roadTexV, cast: false });
+    for (let x = -90; x <= 90; x += 6) {
+      this._box(2.4, 0.02, 0.2, 0xfde047, x, 0.085, -18.5, this.scene, { cast: false });
+    }
 
     // Lane dashes + crosswalks (horizontal boulevard + vertical cross avenues)
     for (let x = -60; x <= 60; x += 5) {
@@ -222,22 +261,31 @@ class BusinessCity3D {
     this.scene.add(showroom);
     this.interactables.push(showroom);
 
-    // === 6. SUPPLIER WAREHOUSE HUB (FAR WEST) ===
+    // === 6. GRAND WHOLESALE SUPPLIER SUPERSTORE (FAR WEST — Walk or Drive Here!) ===
     const depot = this._buildWarehouse();
-    depot.position.set(-30, 0, -5.5);
+    depot.position.set(-38, 0, -5.5);
     depot.userData = { panel: "suppliers" };
     this.scene.add(depot);
     this.interactables.push(depot);
+    this.wholesalePos = new THREE.Vector3(-38, 0, -1.2);
+    this._spawnRivalNPC("npc_supplier", "Supplier Raj", "#0369a1", "#0f172a", -38, -0.5, 0, "./assets/art/char_finance_wizard.jpg");
 
-    // === 7. EMPIRE BANK & ACADEMY (FAR EAST) ===
+    // === 7. EMPIRE AIRWAYS PRIVATE AIRPORT & BUSINESS JET (FAR EAST — Fly Between Old & New Shops!) ===
+    this._buildAirport(52, -20);
+    this.airportPos = new THREE.Vector3(52, 0, -16);
+
+    // === 8. 6 BUILDABLE EMPTY COMMERCIAL PLOTS (Tap in Drone View to Negotiate & Build Shops!) ===
+    WORLD_PLOTS.forEach((p) => this._buildPlotMarker(p));
+
+    // === 9. EMPIRE BANK & ACADEMY (EAST) ===
     const bank = this._buildBank();
-    bank.position.set(30.5, 0, -5.5);
+    bank.position.set(35.5, 0, -5.5);
     bank.userData = { panel: "finances" };
     this.scene.add(bank);
     this.interactables.push(bank);
 
     const academy = this._buildCompetitorShop("ACADEMY", "Learn & Earn", "#4338ca", "#6366f1", "#e0e7ff");
-    academy.position.set(30.5, 0, 17.5);
+    academy.position.set(35.5, 0, 17.5);
     academy.rotation.y = -Math.PI / 2;
     academy.userData = { panel: "academy" };
     this.scene.add(academy);
@@ -302,25 +350,27 @@ class BusinessCity3D {
     spawnTraffic("royal_auto", 0x181a1f, 11.5, 10.8, "x", -1, 4.5);
     spawnTraffic("luxury_suv", 0x25508a, 1.5, 10.8, "x", -1, 5.6);
     spawnTraffic("solar_ev_van", 0x3f918d, -10.0, 10.8, "x", -1, 5.1);
-    // West vertical avenue (x=-21)
-    spawnTraffic("luxury_suv", 0x25508a, -19.2, 22, "z", -1, 5.4);
-    // East vertical avenue (x=22)
-    spawnTraffic("royal_auto", 0x181a1f, 20.2, -18, "z", 1, 4.8);
-    spawnTraffic("solar_ev_van", 0x3f918d, 23.8, 22, "z", -1, 5.0);
+    // West vertical avenue (x=-26)
+    spawnTraffic("luxury_suv", 0x25508a, -24.2, 22, "z", -1, 5.4);
+    // East vertical avenue (x=26)
+    spawnTraffic("royal_auto", 0x181a1f, 24.2, -18, "z", 1, 4.8);
+    spawnTraffic("solar_ev_van", 0x3f918d, 27.8, 22, "z", -1, 5.0);
+    // North Market Avenue (z=-18.5)
+    spawnTraffic("premium_express", 0x1d416b, -12, -19.8, "x", 1, 5.2);
+    spawnTraffic("royal_sedan", 0x18294c, 14, -17.2, "x", -1, 5.6);
 
     // Gleaming parked posh showcase vehicles flanking the open market plaza (clickable -> Royal Fleet Garage!)
     this.parkedShowcase = [];
-    const park = (type, col, x, z, ry) => {
-      const v = this._buildVehicle(type, col, x, z, "x", 1, 0);
-      v.mesh.rotation.y = ry;
-      v.mesh.scale.setScalar(1.08);
+    const park = (type, col, x, z, faceRight) => {
+      const v = this._buildVehicle(type, col, x, z, "x", faceRight ? 1 : -1, 0);
+      v.mesh.scale.setScalar(1.10);
       v.mesh.userData = { panel: "rewards" };
       this.interactables.push(v.mesh);
       this.parkedShowcase.push(v.mesh);
     };
-    park("gold_sports", 0xd9be7a, -11.4, 4.4, 0.28);
-    park("royal_sedan", 0x18294c, 11.4, 4.4, -0.28);
-    park("premium_express", 0x1d416b, -15.6, 1.4, 0.42);
+    park("gold_sports", 0xd9be7a, -11.4, 4.4, true);
+    park("royal_sedan", 0x18294c, 11.4, 4.4, false);
+    park("premium_express", 0x1d416b, -15.6, 1.4, true);
   }
 
   _buildHeroShop() {
@@ -747,247 +797,210 @@ class BusinessCity3D {
   }
 
   _buildVehicle(type, color, x, z, axis = "x", dir = 1, speed = 5.5, parent = this.scene) {
+    const key = VEHICLE_SPECS[type] ? type : "gold_sports";
+    const spec = VEHICLE_SPECS[key];
     const g = new THREE.Group();
     const chassis = new THREE.Group();
     g.add(chassis);
-    const goldMat = this._mat(0xe8be66, 0.18, 0.88);
-    const creamMat = this._mat(0xf5ead2, 0.34, 0.15);
-    const navyMat = this._mat(0x18294c, 0.18, 0.72);
-    const glassMat = this._mat(0x0f172a, 0.08, 0.88, null, 0x38bdf8, 0.10);
-    const chromeMat = this._mat(0xe2e8f0, 0.18, 0.92);
-    const tireMat = this._mat(0x111827, 0.88, 0.05);
-    const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.95);
-    const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.55);
+    void color;
+
     if (!this.vehicleHeadBeams) this.vehicleHeadBeams = [];
     if (!this.vehicleHeadMats) this.vehicleHeadMats = [];
+
+    // Grounded soft oval road shadow under the real illustrated vehicle cutout
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(spec.halfLen * 0.92, 24),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.34, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(1.08, 0.44, 1);
+    shadow.position.y = 0.05;
+    g.add(shadow);
+
+    // Pure transparent camera-facing sprite cutout using the user's EXACT vehicle artwork!
+    const tex = getVehicleTexture(key);
+    // Vehicle PNGs naturally face LEFT (-x); flip horizontally when driving RIGHT (+x)!
+    const facingRight = axis === "x" ? dir > 0 : dir < 0;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(facingRight ? -1 : 1, 1);
+    tex.offset.set(facingRight ? 1 : 0, 0);
+    const sprMat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.08,
+      depthWrite: true,
+    });
+    const sprite = new THREE.Sprite(sprMat);
+    const sw = spec.h * spec.asp;
+    sprite.scale.set(sw, spec.h, 1);
+    sprite.position.y = spec.h * 0.47;
+    chassis.add(sprite);
+
+    // Subtle glowing headlight beam cone + crimson brake light dot for real-time day/night & braking feedback!
+    const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.95);
+    const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.4);
     this.vehicleHeadMats.push(headMat);
 
-    const wheels = [];
-    const frontWheels = [];
-    const addWheel = (wx, wz, r = 0.33, w = 0.25, isFront = false, rimHex = 0xe8be66) => {
-      const wg = new THREE.Group();
-      wg.position.set(wx, r, wz);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), tireMat);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.castShadow = true;
-      wg.add(wheel);
-      const rimMat = rimHex === 0xe8be66 ? goldMat : chromeMat;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 12), rimMat);
-      rim.rotation.x = Math.PI / 2;
-      wg.add(rim);
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.08, r * 0.16, w + 0.03), tireMat);
-      wg.add(spoke);
-      const spoke2 = spoke.clone(); spoke2.rotation.z = Math.PI / 2; wg.add(spoke2);
-      g.add(wg);
-      wheels.push(wg);
-      if (isFront) frontWheels.push(wg);
-    };
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.15, 4.2, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.rotation.z = Math.PI / 2;
+    beam.scale.set(0.32, 1, 1);
+    beam.position.set(facingRight ? sw * 0.45 + 1.8 : -(sw * 0.45 + 1.8), 0.35, 0);
+    beam.rotation.y = facingRight ? 0 : Math.PI;
+    beam.visible = this.timeMode > 0;
+    g.add(beam);
+    this.vehicleHeadBeams.push(beam);
 
-    const addLights = (fx, bx, ly, lzOff, singleFront = false) => {
-      if (singleFront) {
-        const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), headMat);
-        hl.rotation.z = Math.PI / 2; hl.position.set(fx, ly, 0); chassis.add(hl);
-      } else {
-        for (const sz of [-lzOff, lzOff]) {
-          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.36), headMat);
-          hl.position.set(fx, ly, sz); chassis.add(hl);
-        }
-      }
-      for (const sz of [-lzOff * 0.95, lzOff * 0.95]) {
-        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.36), brakeMat);
-        bl.position.set(bx, ly, sz); chassis.add(bl);
-      }
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(singleFront ? 0.95 : 1.48, 4.5, 16, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false })
-      );
-      cone.rotation.z = Math.PI / 2;
-      cone.scale.set(0.32, 1, 1);
-      cone.position.set(fx + 2.28, 0.34, 0);
-      cone.visible = this.timeMode > 0;
-      g.add(cone);
-      this.vehicleHeadBeams.push(cone);
-    };
-
-    const addGoldRack = (cx, y, len, wid) => {
-      for (const rz of [-wid / 2, wid / 2]) {
-        this._box(len, 0.055, 0.055, 0xe8be66, cx, y + 0.16, rz, chassis, { metal: 0.8, rough: 0.2 });
-        this._box(0.055, 0.18, 0.055, 0xe8be66, cx - len * 0.4, y + 0.08, rz, chassis, { metal: 0.8, rough: 0.2 });
-        this._box(0.055, 0.18, 0.055, 0xe8be66, cx + len * 0.4, y + 0.08, rz, chassis, { metal: 0.8, rough: 0.2 });
-      }
-      for (let i = -2; i <= 2; i++) {
-        this._box(0.045, 0.045, wid, 0xe8be66, cx + i * (len * 0.2), y + 0.14, 0, chassis, { metal: 0.8, rough: 0.2 });
-      }
-    };
-
-    let halfLen = 1.72;
-    if (type === "royal_auto" || type === "auto") {
-      // 6. Black & Gold Royal Auto-Rickshaw with golden rooftop luggage rack & brown quilted bench!
-      halfLen = 1.25;
-      const black = this._mat(0x181a1f, 0.24, 0.65);
-      const seat = this._mat(0x6b4226, 0.78, 0.05);
-      // Lower black cab shell
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.56, 1.36), black);
-      base.position.set(-0.05, 0.54, 0); base.castShadow = true; chassis.add(base);
-      // Ornate gold beltline trim
-      this._box(2.2, 0.08, 1.4, 0xe8be66, -0.05, 0.72, 0, chassis, { metal: 0.85, rough: 0.2 });
-      this._box(2.2, 0.05, 1.4, 0xe8be66, -0.05, 0.34, 0, chassis, { metal: 0.85, rough: 0.2 });
-      // Yellow/Gold front cowl nose
-      this._box(0.45, 0.58, 1.18, 0xe8be66, 0.92, 0.62, 0, chassis, { metal: 0.65, rough: 0.28 });
-      // Brown quilted passenger & driver seats
-      this._box(0.65, 0.42, 1.14, 0x6b4226, -0.58, 0.88, 0, chassis);
-      this._box(0.18, 0.58, 1.14, 0x6b4226, -0.84, 1.15, 0, chassis);
-      this._box(0.38, 0.28, 0.68, 0x6b4226, 0.34, 0.88, 0, chassis);
-      void seat;
-      // Black canopy roof + golden trim + roof meter topper + golden luggage rack
-      this._box(1.92, 0.16, 1.34, 0x181a1f, -0.1, 1.72, 0, chassis);
-      this._box(1.98, 0.06, 1.38, 0xe8be66, -0.1, 1.64, 0, chassis, { metal: 0.85, rough: 0.2 });
-      this._box(0.24, 0.14, 0.42, 0xfacc15, 0.72, 1.84, 0, chassis, { emissive: 0xf59e0b, ei: 0.9, cast: false });
-      addGoldRack(-0.24, 1.8, 1.12, 0.98);
-      // Windshield + golden pillars
-      this._box(0.08, 0.68, 1.16, 0x0f172a, 0.86, 1.28, 0, chassis, { rough: 0.08, metal: 0.85 });
-      this._box(0.07, 0.86, 0.07, 0xe8be66, 0.84, 1.26, -0.62, chassis, { metal: 0.85 });
-      this._box(0.07, 0.86, 0.07, 0xe8be66, 0.84, 1.26, 0.62, chassis, { metal: 0.85 });
-      this._box(0.08, 0.86, 0.08, 0x181a1f, -0.96, 1.26, -0.62, chassis);
-      this._box(0.08, 0.86, 0.08, 0x181a1f, -0.96, 1.26, 0.62, chassis);
-      // Rear black back panel with gold trim
-      this._box(0.14, 0.78, 1.32, 0x181a1f, -1.04, 1.24, 0, chassis);
-      addWheel(0.92, 0, 0.25, 0.20, true, 0xe2e8f0);
-      addWheel(-0.76, -0.68, 0.28, 0.22, false, 0xe2e8f0);
-      addWheel(-0.76, 0.68, 0.28, 0.22, false, 0xe2e8f0);
-      addLights(1.22, -1.14, 0.58, 0.44, true);
-    } else if (type === "premium_express") {
-      // 4. Retro Navy, Cream & Gold "PREMIUM EXPRESS" Delivery Van!
-      halfLen = 1.98;
-      const sideMat = this._mat(0xffffff, 0.26, 0.35, createPremiumExpressTexture());
-      const cargoMats = [navyMat, navyMat, creamMat, navyMat, sideMat, sideMat];
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.82, 1.02, 1.76), cargoMats);
-      body.position.set(0, 0.86, 0); body.castShadow = true; chassis.add(body);
-      // Curved cream upper body + roof
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.76, 1.70), creamMat);
-      upper.position.set(-0.04, 1.66, 0); upper.castShadow = true; chassis.add(upper);
-      // Golden front V-nose emblem panel & vintage bumper
-      this._box(0.14, 0.78, 1.26, 0xe8be66, 1.91, 0.92, 0, chassis, { metal: 0.78, rough: 0.22 });
-      this._box(0.24, 0.20, 1.84, 0xe8be66, 1.96, 0.38, 0, chassis, { metal: 0.85, rough: 0.2 });
-      this._box(0.24, 0.20, 1.84, 0xe8be66, -1.96, 0.38, 0, chassis, { metal: 0.85, rough: 0.2 });
-      // Split vintage windshield + cab side windows
-      this._box(0.12, 0.52, 1.48, 0x0f172a, 1.84, 1.66, 0, chassis, { rough: 0.08, metal: 0.85 });
-      this._box(0.14, 0.56, 0.08, 0xf5ead2, 1.86, 1.66, 0, chassis);
-      this._box(0.95, 0.44, 1.74, 0x0f172a, 1.15, 1.64, 0, chassis, { rough: 0.08, metal: 0.85 });
-      // Golden rooftop luggage rack
-      addGoldRack(-0.35, 2.04, 2.15, 1.32);
-      // Vintage gold mirrors
-      this._box(0.14, 0.16, 0.22, 0xe8be66, 1.32, 1.42, -0.94, chassis, { metal: 0.8 });
-      this._box(0.14, 0.16, 0.22, 0xe8be66, 1.32, 1.42, 0.94, chassis, { metal: 0.8 });
-      for (const wx of [-1.22, 1.22]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.34, 0.26, wx > 0, 0xe8be66);
-      addLights(1.98, -1.94, 0.68, 0.56);
-    } else if (type === "solar_ev_van" || type === "van") {
-      // 5. Teal, Cream & Gold Solar Electric Cargo Van!
-      halfLen = 2.02;
-      const sideMat = this._mat(0xffffff, 0.22, 0.38, createSolarVanSideTexture());
-      const roofMat = this._mat(0xffffff, 0.14, 0.72, createSolarRoofTexture());
-      const tealMat = this._mat(0x3f918d, 0.22, 0.45);
-      const bodyMats = [tealMat, tealMat, creamMat, tealMat, sideMat, sideMat];
-      const cargo = new THREE.Mesh(new THREE.BoxGeometry(3.92, 1.28, 1.76), bodyMats);
-      cargo.position.set(-0.02, 1.00, 0); cargo.castShadow = true; chassis.add(cargo);
-      // Cream upper fairing & solar panel array on roof!
-      this._box(3.55, 0.36, 1.66, 0xefe5cc, -0.15, 1.76, 0, chassis);
-      const solar = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.08, 1.32), roofMat);
-      solar.position.set(-0.45, 1.98, 0); chassis.add(solar);
-      // Swept forward electric windshield + side glass
-      const fGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 1.56), glassMat);
-      fGlass.position.set(1.56, 1.48, 0); fGlass.rotation.z = -0.35; chassis.add(fGlass);
-      this._box(0.88, 0.46, 1.79, 0x0f172a, 1.12, 1.40, 0, chassis, { rough: 0.08, metal: 0.85 });
-      // Gold lower aero trim
-      this._box(3.96, 0.09, 1.8, 0xe8be66, -0.02, 0.38, 0, chassis, { metal: 0.75, rough: 0.22 });
-      for (const wx of [-1.25, 1.25]) for (const wz of [-0.88, 0.88]) addWheel(wx, wz, 0.35, 0.26, wx > 0, 0xe8be66);
-      addLights(1.98, -2.0, 0.64, 0.56);
-    } else if (type === "royal_sedan" || type === "taxi") {
-      // 3. Midnight Navy & Gold Rolls-Royce-Style Royal Sedan!
-      halfLen = 1.95;
-      const lower = new THREE.Mesh(new THREE.BoxGeometry(3.88, 0.42, 1.68), creamMat);
-      lower.position.y = 0.46; chassis.add(lower);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.46, 1.68), navyMat);
-      body.position.y = 0.80; body.castShadow = true; chassis.add(body);
-      // Tall dignified royal cabin + golden window surround & sunroof
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.58, 1.50), navyMat);
-      cabin.position.set(-0.22, 1.28, 0); cabin.castShadow = true; chassis.add(cabin);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.40, 1.54), glassMat);
-      win.position.set(-0.22, 1.28, 0); chassis.add(win);
-      // Golden window beltline trim + center pillar accent
-      this._box(2.04, 0.05, 1.56, 0xe8be66, -0.22, 1.07, 0, chassis, { metal: 0.88, rough: 0.18 });
-      this._box(2.04, 0.05, 1.56, 0xe8be66, -0.22, 1.49, 0, chassis, { metal: 0.88, rough: 0.18 });
-      this._box(0.08, 0.44, 1.56, 0xe8be66, -0.22, 1.28, 0, chassis, { metal: 0.88, rough: 0.18 });
-      // Iconic tall Golden Pantheon Radiator Grille + Spirit Hood Ornament!
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.82), this._mat(0xffffff, 0.18, 0.85, createRoyalGrilleTexture()));
-      grille.position.set(1.94, 0.68, 0); chassis.add(grille);
-      this._box(0.08, 0.22, 0.08, 0xfbbf24, 1.92, 1.08, 0, chassis, { metal: 0.95, rough: 0.15 });
-      // Gold waist pinstripe along full car
-      this._box(3.88, 0.04, 1.72, 0xe8be66, 0, 0.92, 0, chassis, { metal: 0.88, rough: 0.18 });
-      for (const wx of [-1.26, 1.26]) for (const wz of [-0.84, 0.84]) addWheel(wx, wz, 0.34, 0.26, wx > 0, 0xe8be66);
-      addLights(1.96, -1.96, 0.72, 0.62);
-    } else if (type === "luxury_suv" || type === "suv") {
-      // 1. Royal Blue & Gold Luxury SUV!
-      halfLen = 1.92;
-      const bluePaint = this._mat(0x25508a, 0.16, 0.76);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.80, 1.80), bluePaint);
-      body.position.y = 0.72; body.castShadow = true; chassis.add(body);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.70, 1.64), bluePaint);
-      cabin.position.set(-0.32, 1.44, 0); cabin.castShadow = true; chassis.add(cabin);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(2.40, 0.46, 1.68), glassMat);
-      win.position.set(-0.30, 1.42, 0); chassis.add(win);
-      // Panoramic dark sunroof + golden roof rails + golden side skirts & grille surround!
-      this._box(1.9, 0.06, 1.2, 0x0f172a, -0.35, 1.80, 0, chassis, { rough: 0.08, metal: 0.9 });
-      this._box(2.15, 0.07, 0.07, 0xe8be66, -0.35, 1.85, -0.66, chassis, { metal: 0.85, rough: 0.18 });
-      this._box(2.15, 0.07, 0.07, 0xe8be66, -0.35, 1.85, 0.66, chassis, { metal: 0.85, rough: 0.18 });
-      this._box(3.82, 0.07, 1.84, 0xe8be66, 0, 0.42, 0, chassis, { metal: 0.82, rough: 0.22 });
-      this._box(2.42, 0.05, 1.70, 0xe8be66, -0.30, 1.18, 0, chassis, { metal: 0.82, rough: 0.22 });
-      this._box(0.12, 0.36, 1.12, 0xe8be66, 1.90, 0.70, 0, chassis, { metal: 0.85, rough: 0.2 });
-      this._box(0.14, 0.26, 0.96, 0x1e293b, 1.92, 0.70, 0, chassis);
-      this._box(0.16, 0.14, 0.26, 0x25508a, 0.72, 1.15, -0.96, chassis);
-      this._box(0.16, 0.14, 0.26, 0x25508a, 0.72, 1.15, 0.96, chassis);
-      for (const wx of [-1.22, 1.20]) for (const wz of [-0.90, 0.90]) addWheel(wx, wz, 0.39, 0.28, wx > 0, 0xe8be66);
-      addLights(1.92, -1.92, 0.78, 0.58);
-    } else {
-      // 2. Champagne Gold & Midnight Navy Sports Coupe!
-      halfLen = 1.74;
-      const goldPaint = this._mat(0xd9be7a, 0.14, 0.86);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.56, 1.66), goldPaint);
-      body.position.y = 0.52; body.castShadow = true; chassis.add(body);
-      // Dark navy lower aero skirt & diffuser
-      this._box(3.48, 0.12, 1.70, 0x18294c, 0, 0.28, 0, chassis);
-      // Sloped windshield + fastback dark navy cabin & roof
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.46, 1.38), glassMat);
-      cabin.position.set(-0.24, 0.98, 0); cabin.castShadow = true; chassis.add(cabin);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.10, 1.34), navyMat);
-      roof.position.set(-0.26, 1.24, 0); chassis.add(roof);
-      // Aggressive dark front grille
-      this._box(0.10, 0.26, 0.94, 0x0f172a, 1.73, 0.46, 0, chassis);
-      // Gold side mirrors & navy rear spoiler
-      this._box(0.16, 0.10, 0.24, 0xd9be7a, 0.52, 0.88, -0.88, chassis);
-      this._box(0.16, 0.10, 0.24, 0xd9be7a, 0.52, 0.88, 0.88, chassis);
-      this._box(0.32, 0.08, 1.54, 0x18294c, -1.50, 1.08, 0, chassis);
-      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.48, 0.92, -0.52, chassis);
-      this._box(0.1, 0.26, 0.08, 0x0f172a, -1.48, 0.92, 0.52, chassis);
-      for (const ez of [-0.42, 0.42]) {
-        const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8), chromeMat);
-        ex.rotation.z = Math.PI / 2; ex.position.set(-1.74, 0.34, ez); chassis.add(ex);
-      }
-      for (const wx of [-1.08, 1.08]) for (const wz of [-0.82, 0.82]) addWheel(wx, wz, 0.33, 0.25, wx > 0, 0xe8be66);
-      addLights(1.73, -1.73, 0.54, 0.50);
-    }
+    const brakeDot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), brakeMat);
+    brakeDot.position.set(facingRight ? -sw * 0.42 : sw * 0.42, 0.65, 0.15);
+    g.add(brakeDot);
 
     g.position.set(x, parent === this.scene ? 0 : z, parent === this.scene ? z : 0);
-    if (parent === this.scene) {
-      g.rotation.y = axis === "z" ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
-    }
     parent.add(g);
     return {
-      mesh: g, chassis, type, axis, dir,
-      baseSpeed: speed, curSpeed: speed, halfLen,
-      wheels, frontWheels, brakeMat, headMat,
+      mesh: g, chassis, sprite, tex, shadow, beam, brakeDot,
+      facingRight, type: key, axis, dir,
+      baseSpeed: speed, curSpeed: speed, halfLen: spec.halfLen,
+      wheels: [], frontWheels: [], brakeMat, headMat,
       hornBoost: 0,
     };
+  }
+
+  _setVehicleFacing(vObj, faceRight) {
+    if (!vObj || !vObj.tex || vObj.facingRight === faceRight) return;
+    vObj.facingRight = faceRight;
+    vObj.tex.repeat.set(faceRight ? -1 : 1, 1);
+    vObj.tex.offset.set(faceRight ? 1 : 0, 0);
+    vObj.tex.needsUpdate = true;
+    const sw = vObj.sprite.scale.x;
+    if (vObj.beam) {
+      vObj.beam.position.x = faceRight ? sw * 0.45 + 1.8 : -(sw * 0.45 + 1.8);
+      vObj.beam.rotation.y = faceRight ? 0 : Math.PI;
+    }
+    if (vObj.brakeDot) vObj.brakeDot.position.x = faceRight ? -sw * 0.42 : sw * 0.42;
+  }
+
+  _buildAirport(x, z) {
+    const g = new THREE.Group();
+    // Asphalt runway + yellow center dashes
+    this._box(24, 0.08, 7.2, 0x1e293b, 0, 0.04, 0, g, { cast: false });
+    for (let rx = -9; rx <= 9; rx += 4) this._box(2.0, 0.02, 0.25, 0xfacc15, rx, 0.09, 0, g, { cast: false });
+    // Terminal building & control tower
+    this._box(8.5, 3.6, 4.4, 0xe2e8f0, -3.5, 1.8, -5.8, g);
+    this._box(8.9, 0.4, 4.8, 0x0f172a, -3.5, 3.8, -5.8, g);
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8, 1.15, 0.24),
+      this._mat(0xffffff, 0.4, 0.1, createSignTexture("EMPIRE AIRWAYS", "FLY TO YOUR SHOPS", "#0f172a", "#fff", "#38bdf8"))
+    );
+    sign.position.set(-3.5, 4.6, -3.5); g.add(sign);
+    // Gleaming White & Gold Private Business Jet parked on runway!
+    const jet = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 7.2, 16), this._mat(0xf8fafc, 0.18, 0.45));
+    body.rotation.z = Math.PI / 2; body.position.y = 1.4; body.castShadow = true; jet.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.8, 16), this._mat(0xe8be66, 0.2, 0.8));
+    nose.rotation.z = -Math.PI / 2; nose.position.set(4.5, 1.4, 0); jet.add(nose);
+    // Swept navy-trimmed wings + tail fin
+    this._box(2.2, 0.14, 8.6, 0x1e3a8a, 0.2, 1.25, 0, jet);
+    this._box(1.5, 1.9, 0.18, 0x1e3a8a, -2.9, 2.35, 0, jet);
+    this._box(1.1, 0.12, 3.4, 0xe8be66, -3.1, 1.85, 0, jet);
+    jet.position.set(3.2, 0, 0);
+    g.add(jet);
+    // Helipad ring
+    const pad = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(-7.5, 0.10, 4.8); g.add(pad);
+    g.position.set(x, 0, z);
+    g.userData = { panel: "airport" };
+    this.scene.add(g);
+    this.interactables.push(g);
+  }
+
+  _buildPlotMarker(plot) {
+    const g = new THREE.Group();
+    // Glowing empty commercial plot outline
+    this._box(7.8, 0.08, 6.2, 0xdcfce7, 0, 0.06, 0, g, { cast: false });
+    const borderMat = this._mat(0x22c55e, 0.3, 0.2, null, 0x22c55e, 0.65);
+    this._box(8.1, 0.16, 0.28, 0x22c55e, 0, 0.12, -3.1, g, { cast: false });
+    this._box(8.1, 0.16, 0.28, 0x22c55e, 0, 0.12,  3.1, g, { cast: false });
+    this._box(0.28, 0.16, 6.2, 0x22c55e, -3.95, 0.12, 0, g, { cast: false });
+    this._box(0.28, 0.16, 6.2, 0x22c55e,  3.95, 0.12, 0, g, { cast: false });
+    void borderMat;
+    // Tall FOR SALE signpost visible clearly from Drone View!
+    this._box(0.18, 2.8, 0.18, 0x78350f, 0, 1.4, 0, g);
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 1.55, 0.22),
+      this._mat(0xffffff, 0.4, 0.1, createSignTexture("FOR SALE", `₹${plot.askPrice} • ${plot.name.split(" ")[0]}`, "#14532d", "#fff", "#fde047"))
+    );
+    sign.position.set(0, 3.15, 0);
+    g.add(sign);
+    // Pulsing floating golden beacon ring for Drone View
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.22; g.add(ring);
+    g.userData = { plotId: plot.id, panel: `plot:${plot.id}`, ring };
+    g.position.set(plot.x, 0, plot.z);
+    this.scene.add(g);
+    this.plotMeshes[plot.id] = g;
+    this.interactables.push(g);
+  }
+
+  buildShopOnPlot(plotId, designId = "heritage", shopName = "MY NEW SHOP", bizLabel = "NEW BRANCH") {
+    const plot = WORLD_PLOTS.find((p) => p.id === plotId);
+    if (!plot) return;
+    if (this.plotMeshes[plotId]) this.plotMeshes[plotId].visible = false;
+    if (this.builtPlotShops[plotId]) {
+      this.scene.remove(this.builtPlotShops[plotId]);
+    }
+    const styles = {
+      heritage: { wall: "#edd8b5", awnA: "#1e3a8a", awnB: "#fef9ee", roof: 0x0f172a, trim: 0xd99b26 },
+      modern:   { wall: "#e0f2fe", awnA: "#0284c7", awnB: "#ffffff", roof: 0x0f172a, trim: 0x38bdf8 },
+      luxury:   { wall: "#fef3c7", awnA: "#181a1f", awnB: "#e8be66", roof: 0x181a1f, trim: 0xfbbf24 },
+      megamart: { wall: "#fce7f3", awnA: "#be185d", awnB: "#fef9ee", roof: 0x831843, trim: 0xf59e0b },
+    };
+    const st = styles[designId] || styles.heritage;
+    const shop = this._buildCompetitorShop(shopName.toUpperCase().slice(0, 14), bizLabel, st.awnA, st.awnB, st.wall);
+    shop.position.set(plot.x, 0, plot.z);
+    shop.userData = { panel: "myshops", plotId };
+    this.scene.add(shop);
+    this.builtPlotShops[plotId] = shop;
+    this.interactables.push(shop);
+  }
+
+  spawnHelperAtShop(shopKey, name = "Helper", wage = 180, x = 2.8, z = 1.6, avatarId = "finance_wizard") {
+    if (this.helperMeshes[shopKey]) this.scene.remove(this.helperMeshes[shopKey]);
+    const av = window.MBE_WORLD_DATA ? window.MBE_WORLD_DATA.getAvatar(avatarId) : null;
+    const npc = createRealisticCharacter({
+      shirt: "#16a34a", accent: "#16a34a", avatarId, img: av?.img || "./assets/art/char_finance_wizard.jpg",
+    });
+    npc.position.set(x, 0, z);
+    const lbl = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: createNameplateTexture(`👷 ${name}`, `Helper • ₹${wage}/day`, false, "#16a34a"),
+      transparent: true,
+    }));
+    lbl.scale.set(2.9, 0.85, 1); lbl.position.set(0, 2.85, 0); npc.add(lbl);
+    this.scene.add(npc);
+    this.helperMeshes[shopKey] = npc;
+  }
+
+  setDroneMode(flag) {
+    this.droneMode = Boolean(flag);
+    if (this.droneMode) {
+      this.drivingMode = false;
+      if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(0, null, false);
+    }
+    return this.droneMode;
+  }
+
+  teleportTo(x, z) {
+    const actor = this.drivingMode ? this.playerCar : this.playerMesh;
+    if (actor) {
+      actor.position.set(x, 0, z);
+      this.walkTarget = null;
+    }
+    this.droneMode = false;
   }
 
   _buildPlayerCar(vehicleType = "gold_sports") {
@@ -1553,9 +1566,9 @@ class BusinessCity3D {
       }
       if (this.groundMesh) {
         const gHits = this.raycaster.intersectObject(this.groundMesh);
-        if (gHits.length > 0) {
+        if (gHits.length > 0 && !this.droneMode) {
           const p = gHits[0].point;
-          this.walkTarget = new THREE.Vector3(Math.max(-36, Math.min(36, p.x)), 0, Math.max(-2, Math.min(26, p.z)));
+          this.walkTarget = new THREE.Vector3(Math.max(-68, Math.min(68, p.x)), 0, Math.max(-32, Math.min(42, p.z)));
         }
       }
     });
@@ -1650,21 +1663,37 @@ class BusinessCity3D {
       // Glowing brake lights when decelerating or stopped
       if (c.brakeMat) c.brakeMat.emissiveIntensity = braking ? 2.8 : 0.55;
 
-      // Move along active lane & wrap smoothly at city edges
+      // Move along active lane & wrap smoothly at expanded city edges
       if (isX) {
         pos.x += c.dir * c.curSpeed * dt;
-        if (c.dir > 0 && pos.x > 62) pos.x = -62;
-        if (c.dir < 0 && pos.x < -62) pos.x = 62;
+        if (c.dir > 0 && pos.x > 88) pos.x = -88;
+        if (c.dir < 0 && pos.x < -88) pos.x = 88;
       } else {
         pos.z += c.dir * c.curSpeed * dt;
-        if (c.dir > 0 && pos.z > 52) pos.z = -52;
-        if (c.dir < 0 && pos.z < -52) pos.z = 52;
+        if (c.dir > 0 && pos.z > 64) pos.z = -64;
+        if (c.dir < 0 && pos.z < -64) pos.z = 64;
       }
 
-      // Wheel rotation matched to real speed + subtle road suspension bounce
+      // Wheel spin / sprite road bounce & acceleration tilt for real illustrated vehicles!
       c.wheels.forEach((w) => { w.rotation.z -= dt * c.curSpeed * 2.1; });
-      if (c.chassis) c.chassis.position.y = Math.sin(t * (6 + c.curSpeed * 1.4)) * Math.min(0.025, c.curSpeed * 0.004);
+      if (c.chassis) c.chassis.position.y = Math.abs(Math.sin(t * (7 + c.curSpeed * 1.4))) * Math.min(0.06, c.curSpeed * 0.008);
+      if (c.sprite?.material) {
+        const tilt = braking ? (c.facingRight ? -0.05 : 0.05) : (c.curSpeed > 2 ? (c.facingRight ? 0.025 : -0.025) : 0);
+        c.sprite.material.rotation += (tilt - c.sprite.material.rotation) * Math.min(1, dt * 8);
+      }
+      if (c.brakeDot) c.brakeDot.visible = braking && c.curSpeed > 0.1;
     });
+
+    // Pulse FOR SALE plot beacons (extra bright in Drone Mode!)
+    Object.values(this.plotMeshes || {}).forEach((pm) => {
+      if (pm.visible && pm.userData.ring) {
+        const sc = 1 + Math.sin(t * 4) * 0.22;
+        pm.userData.ring.scale.setScalar(this.droneMode ? sc * 1.65 : sc);
+        pm.userData.ring.material.opacity = this.droneMode ? 0.95 : 0.6;
+      }
+    });
+    // Idle animate hired helper NPCs
+    Object.values(this.helperMeshes || {}).forEach((npc) => animateRealisticCharacter(npc, dt, t, 0));
 
     if (this.rainEnabled && this.rainPoints) {
       const pos = this.rainPoints.geometry.attributes.position;
@@ -1693,36 +1722,33 @@ class BusinessCity3D {
       let speedRatio = 0;
 
       if (this.drivingMode && this.playerCarObj) {
-        // Upgraded Sports Car physics: smooth acceleration, coasting, steering & glowing brake lights!
-        const targetCarSpeed = inputMag > 0.1 ? 15.0 * Math.min(1, inputMag) : 0;
+        // Real illustrated vehicle cutout driving physics (horizontal mirror flip, road hop, tilt & engine hum!)
+        const targetCarSpeed = inputMag > 0.1 ? 18.0 * Math.min(1, inputMag) : 0;
         const braking = targetCarSpeed < (this.carSpeed || 0) - 0.5;
-        this.carSpeed = (this.carSpeed || 0) + (targetCarSpeed - (this.carSpeed || 0)) * Math.min(1, dt * (braking ? 6.5 : 3.4));
+        this.carSpeed = (this.carSpeed || 0) + (targetCarSpeed - (this.carSpeed || 0)) * Math.min(1, dt * (braking ? 6.5 : 3.6));
         if (Math.abs(this.carSpeed) < 0.08 && targetCarSpeed === 0) this.carSpeed = 0;
 
         if (inputMag > 0.1) {
           this.walkTarget = null;
-          const desiredAngle = Math.atan2(-dz, dx);
-          let diff = desiredAngle - actor.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          actor.rotation.y += diff * Math.min(1, dt * 8.5);
-          this.playerCarObj.frontWheels.forEach((fw) => { fw.rotation.y = Math.max(-0.45, Math.min(0.45, diff * 0.9)); });
-        } else {
-          this.playerCarObj.frontWheels.forEach((fw) => { fw.rotation.y *= 0.85; });
+          actor.position.x = Math.max(-68, Math.min(68, actor.position.x + (dx / inputMag) * this.carSpeed * dt));
+          actor.position.z = Math.max(-32, Math.min(42, actor.position.z + (dz / inputMag) * this.carSpeed * dt));
+          if (Math.abs(dx) > 0.12) this._setVehicleFacing(this.playerCarObj, dx > 0);
         }
-        actor.position.x = Math.max(-36, Math.min(36, actor.position.x + Math.cos(actor.rotation.y) * this.carSpeed * dt));
-        actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z - Math.sin(actor.rotation.y) * this.carSpeed * dt));
-        this.playerCarObj.wheels.forEach((w) => { w.rotation.z -= dt * this.carSpeed * 2.2; });
-        if (this.playerCarObj.brakeMat) this.playerCarObj.brakeMat.emissiveIntensity = braking ? 3.0 : 0.6;
-        if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.sin(t * 14) * Math.min(0.03, this.carSpeed * 0.0025);
-        speedRatio = this.carSpeed / 15.0;
+        if (this.playerCarObj.brakeDot) this.playerCarObj.brakeDot.visible = braking && this.carSpeed > 0.1;
+        if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.abs(Math.sin(t * 14)) * Math.min(0.08, this.carSpeed * 0.005);
+        if (this.playerCarObj.sprite?.material) {
+          const fr = this.playerCarObj.facingRight;
+          const tilt = braking ? (fr ? -0.055 : 0.055) : (this.carSpeed > 1 ? (fr ? 0.03 : -0.03) : 0);
+          this.playerCarObj.sprite.material.rotation += (tilt - this.playerCarObj.sprite.material.rotation) * Math.min(1, dt * 8);
+        }
+        speedRatio = this.carSpeed / 18.0;
         if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(speedRatio, this.activeVehicleType || "gold_sports", true);
       } else {
         if (window.MBE_AUDIO?.updateEngine) window.MBE_AUDIO.updateEngine(0, null, false);
         if (inputMag > 0.1) {
           this.walkTarget = null;
-          actor.position.x = Math.max(-36, Math.min(36, actor.position.x + (dx / inputMag) * 7.0 * dt));
-          actor.position.z = Math.max(-1.6, Math.min(26, actor.position.z + (dz / inputMag) * 7.0 * dt));
+          actor.position.x = Math.max(-68, Math.min(68, actor.position.x + (dx / inputMag) * 8.2 * dt));
+          actor.position.z = Math.max(-32, Math.min(42, actor.position.z + (dz / inputMag) * 8.2 * dt));
           actor.rotation.y = Math.atan2(dx, dz);
           if (Math.abs(dx) > 0.1) setCharacterFacing(this.playerMesh, dx < 0);
           speedRatio = 1;
@@ -1731,7 +1757,7 @@ class BusinessCity3D {
           diff.y = 0;
           if (diff.length() > 0.35) {
             diff.normalize();
-            actor.position.addScaledVector(diff, 6.8 * dt);
+            actor.position.addScaledVector(diff, 7.6 * dt);
             actor.rotation.y = Math.atan2(diff.x, diff.z);
             speedRatio = 1;
           } else this.walkTarget = null;
@@ -1739,6 +1765,28 @@ class BusinessCity3D {
         animateRealisticCharacter(this.playerMesh, dt, t, speedRatio);
       }
       actorPos.copy(actor.position);
+
+      // Proximity zone check for Wholesale Hub, Airport Jet & Empty FOR SALE Plots!
+      if (this.onProximity) {
+        let near = null;
+        if (this.wholesalePos && actorPos.distanceTo(this.wholesalePos) < 9.5) {
+          near = { id: "suppliers", label: "🚚 Enter Wholesale Hub & Negotiate!" };
+        } else if (this.airportPos && actorPos.distanceTo(this.airportPos) < 12.5) {
+          near = { id: "airport", label: "✈️ Fly by Jet to Your Shops!" };
+        } else {
+          for (const p of WORLD_PLOTS) {
+            if (this.plotMeshes[p.id]?.visible && Math.hypot(actorPos.x - p.x, actorPos.z - p.z) < 7.8) {
+              near = { id: `plot:${p.id}`, label: `🏗️ Buy ${p.name} (₹${p.askPrice})` };
+              break;
+            }
+          }
+        }
+        const key = near ? near.id : "";
+        if (key !== this.lastProximityKey) {
+          this.lastProximityKey = key;
+          this.onProximity(near);
+        }
+      }
 
       // Sync multiplayer position ~4x/sec
       if (this.onMoveSync && t - this.lastSyncAt > 0.25) {
@@ -1779,11 +1827,15 @@ class BusinessCity3D {
       if (this.customerMesh) animateRealisticCharacter(this.customerMesh, dt, t, cSpeed);
     }
 
-    // Camera Controller (Orbit Splash | GTA Face-to-Face Talk | Open-World Follow)
+    // Camera Controller (Orbit Splash | Drone Overview | GTA Face-to-Face Talk | Open-World Follow)
     if (this.orbitMode) {
       const ang = t * 0.14;
-      this.camera.position.set(Math.sin(ang) * 28, 13.5, Math.cos(ang) * 28 - 2);
+      this.camera.position.set(Math.sin(ang) * 32, 14.5, Math.cos(ang) * 32 - 2);
       this.camera.lookAt(0, 2.2, -3.2);
+    } else if (this.droneMode) {
+      // High aerial Drone Overview covering ALL 6 FOR SALE plots, Wholesale Hub, Airport Jet & Big Open World!
+      this.camera.position.lerp(new THREE.Vector3(actorPos.x * 0.25 + 4, 48, 38), 0.08);
+      this.camera.lookAt(actorPos.x * 0.2 + 4, 0, -4);
     } else if (this.talkMode && this.customerMesh) {
       // Wide cinematic front-facing 3D view: owner LEFT facing RIGHT, product CENTER, customer RIGHT facing LEFT!
       const camPos = new THREE.Vector3(0.0, 1.95, 5.15);
@@ -1804,6 +1856,7 @@ class BusinessCity3D {
 }
 
 window.MBE_SCENE = null;
+window.MBE_WORLD_PLOTS = WORLD_PLOTS;
 window.addEventListener("DOMContentLoaded", () => {
   const el = document.getElementById("scene-container");
   if (el) {

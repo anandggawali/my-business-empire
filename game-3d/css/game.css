@@ -145,6 +145,58 @@ html, body {
   box-shadow: 0 4px 10px rgba(0,0,0,0.3);
 }
 
+/* Right-Thumb Controls (mirrors left joystick for comfortable two-thumb play!) */
+.right-thumb-pad {
+  position: fixed; bottom: 84px; right: 16px; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; pointer-events: auto; z-index: 16;
+}
+.horn-pad-btn {
+  width: 78px; height: 78px; border-radius: 50%; border: 3px solid #fde68a;
+  background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309);
+  color: #fff; font-weight: 900; font-size: 11px; letter-spacing: 0.4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  box-shadow: 0 8px 22px rgba(15,23,42,0.42), inset 0 2px 4px rgba(255,255,255,0.35);
+  cursor: pointer; touch-action: manipulation; transition: transform 0.08s;
+}
+.horn-pad-btn span { font-size: 24px; line-height: 1; }
+.horn-pad-btn:active { transform: scale(0.90); box-shadow: 0 0 0 8px rgba(250,204,21,0.38); }
+.drive-pad-pill {
+  border: 2px solid #e8be66; border-radius: 999px; padding: 6px 12px;
+  background: linear-gradient(135deg, #18294c, #25508a); color: #fde68a;
+  font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+/* Proximity Action CTA (Wholesale Hub / Airport Jet / Buy Plot!) */
+.proximity-cta {
+  position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+  border: 2px solid #fde047; border-radius: 999px; padding: 10px 20px;
+  background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff;
+  font-size: 13px; font-weight: 900; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 10px 26px rgba(15,23,42,0.45); animation: bounceSoft 1.2s infinite; z-index: 18;
+  white-space: nowrap;
+}
+
+/* Drone Mode Banner */
+.drone-banner {
+  position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88); color: #38bdf8; border: 2px solid #38bdf8;
+  padding: 6px 16px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  pointer-events: none; z-index: 20; box-shadow: 0 6px 18px rgba(14,165,233,0.35);
+}
+
+/* Airplane Flight Transition */
+.flight-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(circle at 50% 45%, #38bdf8, #0f172a); color: #fff;
+}
+.flight-plane { font-size: 72px; animation: flyAcross 1.25s ease-in-out forwards; }
+@keyframes flyAcross {
+  0% { transform: translate(-180px, 40px) rotate(-14deg) scale(0.75); opacity: 0; }
+  45% { transform: translate(0, -10px) rotate(-6deg) scale(1.1); opacity: 1; }
+  100% { transform: translate(200px, -60px) rotate(-14deg) scale(0.9); opacity: 0; }
+}
+
 /* Bottom Navigation Dock */
 .hud-dock {
   position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
