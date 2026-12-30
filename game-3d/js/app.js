@@ -58,19 +58,50 @@
     saveMeta();
   }
   async function checkTargetProgress() {
-    const cur = getTargetInfo(state.meta.targetLevel || 1);
-    if ((state.meta.dailySales || 0) >= cur.targetSales && (state.meta.targetLevel || 1) <= 100) {
-      state.meta.targetLevel = Math.min(101, (state.meta.targetLevel || 1) + 1);
+    const curLvl = state.meta.targetLevel || 1;
+    const cur = getTargetInfo(curLvl);
+    if ((state.meta.dailySales || 0) >= cur.targetSales && curLvl <= 100) {
+      if (!state.meta.celebratedTargets) state.meta.celebratedTargets = [];
+      if (state.meta.celebratedTargets.includes(curLvl)) return;
+      state.meta.celebratedTargets.push(curLvl);
+      state.meta.targetLevel = Math.min(101, curLvl + 1);
       saveMeta();
       if (useLocalBackend && state.playerId) {
         try {
           await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: cur.prizeCash, tx_type: "reward", profit_delta: cur.prizeCash, description: `Target #${cur.level} Complete!` }) });
         } catch (_) {}
       }
-      AUDIO.playLevelUp();
-      toast(`${cur.icon} Target #${cur.level} DONE! +${fmt(cur.prizeCash)}! Next: #${Math.min(100, state.meta.targetLevel)}`, "good");
-      const next = getTargetInfo(state.meta.targetLevel);
-      showCelebration(cur.icon, `TARGET #${cur.level} / 100 DONE!`, `Next: Target #${next.level} → ${fmt(next.targetSales)}`, `PRIZE: +${fmt(cur.prizeCash)}`);
+      // Subtle non-blocking cinema flash on the target pill (NO repeating full-screen modal!)
+      AUDIO.playCashRegister();
+      const card = $("daily-hud-card");
+      if (card) { card.classList.remove("target-flash"); void card.offsetWidth; card.classList.add("target-flash"); }
+      spawnFloatingCash(`+${fmt(cur.prizeCash)} 🎯#${cur.level}`);
+      launchConfetti(28);
+    }
+  }
+
+  function spawnFloatingCash(text) {
+    const el = document.createElement("div");
+    el.className = "fx-float-cash";
+    el.textContent = text;
+    el.style.left = `${44 + Math.random() * 14}%`;
+    el.style.top = `${42 + Math.random() * 8}%`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
+  }
+
+  function launchConfetti(count = 45) {
+    const colors = ["#facc15", "#ff6b35", "#38bdf8", "#22c55e", "#ec4899", "#ffffff"];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement("span");
+      p.className = "fx-confetti";
+      p.style.left = `${5 + Math.random() * 90}vw`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDuration = `${1.4 + Math.random() * 1.4}s`;
+      p.style.animationDelay = `${Math.random() * 0.25}s`;
+      p.style.transform = `rotate(${Math.random() * 360}deg)`;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 3200);
     }
   }
   const SHOP_DESIGNS = [
@@ -129,6 +160,7 @@
 
   function showCelebration(emoji, title, body, prizeText) {
     AUDIO.playLevelUp();
+    launchConfetti(56);
     $("celeb-emoji").textContent = emoji;
     $("celeb-title").textContent = title;
     $("celeb-body").textContent = body;
@@ -337,7 +369,8 @@
           await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: earned, tx_type: "sale", profit_delta: earned, description: `Helpers sales (${state.meta.helpers.length})` }) });
           await checkTargetProgress();
           await refreshState();
-          toast(`👷 Helpers +${fmt(earned)}!`, "good");
+          // Silent movie-like floating +₹ popup (no noisy repeating banner toast!)
+          spawnFloatingCash(`👷 +${fmt(earned)}`);
         } catch (_) {}
       }
     }, 16000);

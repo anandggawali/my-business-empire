@@ -1267,6 +1267,8 @@ class BusinessCity3D {
     g.scale.setScalar(scale);
     g.position.set(x, 0, z);
     this.scene.add(g);
+    if (!this.palmTrees) this.palmTrees = [];
+    this.palmTrees.push({ group: g, phase: Math.random() * Math.PI * 2 });
   }
 
   _buildPlanter(x, z) {
@@ -1640,6 +1642,45 @@ class BusinessCity3D {
     const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3));
     this.rainPoints = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.16, transparent: true, opacity: 0.8 }));
     this.rainPoints.visible = false; this.scene.add(this.rainPoints);
+
+    // === CINEMATIC MOVIE-LIKE ATMOSPHERE (Golden Sun Motes, Gliding Birds, Sky Jet & Fountain Splash!) ===
+    const mp = [];
+    for (let i = 0; i < 110; i++) mp.push((Math.random() - 0.5) * 60, 0.8 + Math.random() * 8.5, (Math.random() - 0.5) * 40);
+    const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.Float32BufferAttribute(mp, 3));
+    this.sunMotes = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0xfde68a, size: 0.24, transparent: true, opacity: 0.62, depthWrite: false }));
+    this.scene.add(this.sunMotes);
+
+    // Flapping white/charcoal birds gliding across the sunlit sky
+    this.skyBirds = [];
+    for (let i = 0; i < 7; i++) {
+      const bird = new THREE.Group();
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.05, 0.22), this._mat(0xf8fafc, 0.5));
+      wingL.position.x = -0.32; bird.add(wingL);
+      const wingR = wingL.clone(); wingR.position.x = 0.32; bird.add(wingR);
+      bird.userData = { wingL, wingR, ang: (i / 7) * Math.PI * 2, radius: 18 + (i % 3) * 8, y: 15 + (i % 3) * 3.5, spd: 0.28 + (i % 3) * 0.08 };
+      this.scene.add(bird); this.skyBirds.push(bird);
+    }
+
+    // Cruising EMPIRE AIRWAYS Private Jet with soft glowing contrail high above the skyline!
+    const jet = new THREE.Group();
+    const jb = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 4.4, 10), this._mat(0xf8fafc, 0.18, 0.5));
+    jb.rotation.z = Math.PI / 2; jet.add(jb);
+    const jw = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 4.6), this._mat(0x1e3a8a, 0.25, 0.4));
+    jet.add(jw);
+    const jn = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.0, 10), this._mat(0xe8be66, 0.2, 0.8));
+    jn.rotation.z = -Math.PI / 2; jn.position.x = 2.6; jet.add(jn);
+    const trail = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false }));
+    trail.position.x = -10; jet.add(trail);
+    jet.position.set(-85, 25, -24);
+    this.scene.add(jet);
+    this.skyJet = jet;
+
+    // Animated sparkling fountain water splash droplets rising from the south plaza fountain (0, 18.8)
+    const fp = [];
+    for (let i = 0; i < 42; i++) fp.push(0, 1.2 + Math.random() * 1.8, 18.8);
+    const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(fp, 3));
+    this.fountainDrops = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.24, transparent: true, opacity: 0.86 }));
+    this.scene.add(this.fountainDrops);
   }
 
   applyTimeMode(mode) {
@@ -1749,6 +1790,57 @@ class BusinessCity3D {
     }
     if (this.mascotTail) this.mascotTail.rotation.z = Math.sin(t * 10) * 0.45;
     this.clouds.forEach((cl) => { cl.position.x += dt * 0.85; if (cl.position.x > 85) cl.position.x = -85; });
+
+    // === CINEMATIC LIVING WORLD ANIMATIONS ===
+    // 1. Palm trees swaying softly in the coastal Mumbai breeze
+    (this.palmTrees || []).forEach(({ group, phase }) => {
+      group.rotation.z = Math.sin(t * 1.15 + phase) * 0.035;
+      group.rotation.x = Math.cos(t * 0.85 + phase) * 0.022;
+    });
+    // 2. Golden sun motes / night fireflies drifting across the market plaza
+    if (this.sunMotes) {
+      const mPos = this.sunMotes.geometry.attributes.position;
+      for (let i = 0; i < mPos.count; i++) {
+        let my = mPos.getY(i) + dt * (0.18 + (i % 3) * 0.07);
+        let mx = mPos.getX(i) + Math.sin(t * 0.6 + i) * dt * 0.25;
+        if (my > 9.5) my = 0.8;
+        if (mx > 32) mx = -32;
+        mPos.setXY(i, mx, my);
+      }
+      mPos.needsUpdate = true;
+      this.sunMotes.material.opacity = this.timeMode === 2 ? 0.88 : 0.48;
+      this.sunMotes.material.size = this.timeMode === 2 ? 0.34 : 0.22;
+    }
+    // 3. Flapping white birds circling overhead
+    (this.skyBirds || []).forEach((b) => {
+      const u = b.userData;
+      u.ang += dt * u.spd;
+      b.position.set(Math.cos(u.ang) * u.radius, u.y + Math.sin(t * 2 + u.ang) * 0.8, Math.sin(u.ang) * u.radius - 8);
+      b.rotation.y = -u.ang;
+      const flap = Math.sin(t * 8.5 + u.ang * 4) * 0.55;
+      u.wingL.rotation.z = flap;
+      u.wingR.rotation.z = -flap;
+    });
+    // 4. Cruising EMPIRE AIRWAYS private jet high across the skyline
+    if (this.skyJet) {
+      this.skyJet.position.x += dt * 11.5;
+      this.skyJet.position.y = 25 + Math.sin(t * 0.8) * 0.9;
+      if (this.skyJet.position.x > 110) {
+        this.skyJet.position.x = -110;
+        this.skyJet.position.z = -28 + Math.random() * 14;
+      }
+    }
+    // 5. Sparkling animated water fountain droplets
+    if (this.fountainDrops) {
+      const fp = this.fountainDrops.geometry.attributes.position;
+      for (let i = 0; i < fp.count; i++) {
+        const phase = (t * 2.2 + i * 0.19) % 1;
+        const ang = (i / fp.count) * Math.PI * 2;
+        const rad = phase * 1.95;
+        fp.setXYZ(i, Math.cos(ang) * rad, 1.3 + Math.sin(phase * Math.PI) * 1.9, 18.8 + Math.sin(ang) * rad);
+      }
+      fp.needsUpdate = true;
+    }
 
     // Real-time smart city traffic AI (axis-aware lanes, following distance braking, pedestrian yielding & brake lights!)
     const walkHazards = [];
@@ -2046,11 +2138,13 @@ class BusinessCity3D {
       this.camera.position.lerp(camPos, 0.12);
       this.camera.lookAt(lookAt);
     } else {
-      // Wide open-world framing so BOTH the shops AND the full boulevard with running posh cars stay visible ABOVE the bottom dock!
+      // Wide open-world framing with gentle cinema-camera breathing drift!
+      const swayX = Math.sin(t * 0.45) * 0.35;
+      const swayY = Math.cos(t * 0.38) * 0.14;
       const distZ = this.drivingMode ? 19.5 : 22.8;
-      const distY = this.drivingMode ? 11.2 : 12.6;
+      const distY = (this.drivingMode ? 11.2 : 12.6) + swayY;
       const lookOffsetZ = this.drivingMode ? -1.4 : 2.2;
-      this.camera.position.lerp(new THREE.Vector3(actorPos.x * 0.82, distY, actorPos.z + distZ), 0.08);
+      this.camera.position.lerp(new THREE.Vector3(actorPos.x * 0.82 + swayX, distY, actorPos.z + distZ), 0.08);
       this.camera.lookAt(actorPos.x * 0.82, 1.4, actorPos.z + lookOffsetZ);
     }
 
