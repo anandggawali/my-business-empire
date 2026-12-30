@@ -40,7 +40,38 @@
       avatarId: "young_ceo", activeMarketId: "crawford_market",
       ownedMarkets: ["crawford_market"], activeVehicleId: "gold_sports",
       builtPlots: [], helpers: [],
+      targetLevel: 1, shopSales: { hq_main: 0 },
     };
+  }
+  // 100 Escalating Kid-Friendly Sales Targets (each greater than the last — minimal text, visual prizes!)
+  function getTargetInfo(lvl = 1) {
+    const n = Math.max(1, Math.min(100, Number(lvl) || 1));
+    const goal = Math.round((1000 * Math.pow(1.16, n - 1)) / 100) * 100;
+    const prizeCash = Math.round((450 + n * 160) / 50) * 50;
+    const icons = ["🎁", "🏆", "💎", "🚗", "👑", "🚀", "🌟", "🎯"];
+    return { level: n, targetSales: goal, prizeCash, icon: icons[(n - 1) % icons.length], giftLabel: `${icons[(n - 1) % icons.length]} +₹${prizeCash.toLocaleString("en-IN")}` };
+  }
+  function addShopDailySale(shopKey, amount) {
+    if (!state.meta.shopSales) state.meta.shopSales = {};
+    state.meta.shopSales[shopKey] = (state.meta.shopSales[shopKey] || 0) + Math.round(amount);
+    state.meta.dailySales = (state.meta.dailySales || 0) + Math.round(amount);
+    saveMeta();
+  }
+  async function checkTargetProgress() {
+    const cur = getTargetInfo(state.meta.targetLevel || 1);
+    if ((state.meta.dailySales || 0) >= cur.targetSales && (state.meta.targetLevel || 1) <= 100) {
+      state.meta.targetLevel = Math.min(101, (state.meta.targetLevel || 1) + 1);
+      saveMeta();
+      if (useLocalBackend && state.playerId) {
+        try {
+          await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: cur.prizeCash, tx_type: "reward", profit_delta: cur.prizeCash, description: `Target #${cur.level} Complete!` }) });
+        } catch (_) {}
+      }
+      AUDIO.playLevelUp();
+      toast(`${cur.icon} Target #${cur.level} DONE! +${fmt(cur.prizeCash)}! Next: #${Math.min(100, state.meta.targetLevel)}`, "good");
+      const next = getTargetInfo(state.meta.targetLevel);
+      showCelebration(cur.icon, `TARGET #${cur.level} / 100 DONE!`, `Next: Target #${next.level} → ${fmt(next.targetSales)}`, `PRIZE: +${fmt(cur.prizeCash)}`);
+    }
   }
   const SHOP_DESIGNS = [
     { id: "heritage", name: "Heritage Bazaar", icon: "🏛️", desc: "Sandstone & Royal Blue Awning" },
@@ -147,11 +178,13 @@
 
   function updateDailyAndRankHUD() {
     if (!state.game) return;
-    const ch = getTodayChallenge();
+    const ch = getTargetInfo(state.meta.targetLevel || 1);
     const sales = state.meta.dailySales || 0;
+    const titleEl = $("daily-title");
+    if (titleEl) titleEl.textContent = `${ch.icon} #${ch.level}/100`;
     $("daily-progress-txt").textContent = `${fmt(sales)} / ${fmt(ch.targetSales)}`;
     $("daily-prog-fill").style.width = `${Math.min(100, Math.round((sales / ch.targetSales) * 100))}%`;
-    $("daily-prize-lbl").textContent = state.meta.dailyClaimed ? "✅ Gift Won!" : `🎁 ${ch.giftLabel}`;
+    $("daily-prize-lbl").textContent = ch.giftLabel;
     const you = state.leaderboard.find((x) => x.isYou);
     $("rank-mini-badge").textContent = you ? `${you.isKing ? "👑 " : ""}#${you.rank}` : "#1";
   }
@@ -259,6 +292,17 @@
       if (sc) {
         sc.onBuildingClick = (route) => { AUDIO.playPop(); handleRoute(route); };
         sc.onMoveSync = (x, z, rot) => pushMP(x, z, rot);
+        sc.onNavUpdate = (info) => {
+          const p = $("nav-gps-pill");
+          if (!p) return;
+          if (info) { p.textContent = `🧭 ${info.dist}m → ${info.label}`; p.classList.remove("hidden"); }
+          else p.classList.add("hidden");
+        };
+        sc.onNavArrive = (label) => {
+          const p = $("nav-gps-pill"); if (p) p.classList.add("hidden");
+          AUDIO.playBuy();
+          toast(`🎉 Arrived at ${label}!`, "good");
+        };
         sc.onProximity = (near) => {
           const cta = $("proximity-cta");
           if (!cta) return;
@@ -279,17 +323,21 @@
     const pCta = $("proximity-cta");
     if (pCta) pCta.addEventListener("click", () => { if (activeProximityRoute) { AUDIO.playPop(); handleRoute(activeProximityRoute); } });
 
-    // Passive income ticker for hired helpers (every 16s!)
+    // Passive income ticker for hired helpers (every 16s!) — updates per-shop sales & 100 targets!
     setInterval(async () => {
       if (!state.game || !state.playerId || !(state.meta.helpers || []).length) return;
-      const earned = state.meta.helpers.reduce((sum, h) => sum + (h.passive || 90), 0);
+      let earned = 0;
+      state.meta.helpers.forEach((h) => {
+        const gain = h.passive || 90;
+        earned += gain;
+        addShopDailySale(h.shopKey, gain);
+      });
       if (earned > 0 && useLocalBackend) {
         try {
-          await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: earned, tx_type: "sale", profit_delta: earned, description: `Helpers earned sales (${state.meta.helpers.length} staff)` }) });
-          state.meta.dailySales = (state.meta.dailySales || 0) + earned;
-          saveMeta();
+          await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: earned, tx_type: "sale", profit_delta: earned, description: `Helpers sales (${state.meta.helpers.length})` }) });
+          await checkTargetProgress();
           await refreshState();
-          toast(`👷 Helpers earned +${fmt(earned)}!`, "good");
+          toast(`👷 Helpers +${fmt(earned)}!`, "good");
         } catch (_) {}
       }
     }, 16000);
@@ -326,7 +374,7 @@
     $("celeb-ok").addEventListener("click", () => { $("celebration-overlay").classList.add("hidden"); AUDIO.playPop(); });
     $("panel-close").addEventListener("click", () => { AUDIO.playPop(); closePanel(); });
     $("btn-landscape").addEventListener("click", toggleLandscape);
-    $("daily-hud-card").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
+    $("daily-hud-card").addEventListener("click", () => { AUDIO.playPop(); openTargetsLadderPanel(); });
     $("hud-trophy-pill").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
 
     const droneBtn = $("btn-drone-toggle");
@@ -447,6 +495,51 @@
     setupJoystick();
   }
 
+  function openTargetsLadderPanel() {
+    const lvl = state.meta.targetLevel || 1;
+    const sales = state.meta.dailySales || 0;
+    const ss = state.meta.shopSales || {};
+    const plots = state.meta.builtPlots || [];
+    const shopRows = [
+      { name: `🏪 ${state.game.business.name}`, val: ss.hq_main || 0 },
+      ...plots.map((bp) => ({ name: `🏬 ${bp.name}`, val: ss[bp.plotId] || 0 })),
+    ];
+    const start = Math.max(1, lvl - 2);
+    const end = Math.min(100, start + 19);
+    const cards = [];
+    for (let i = start; i <= end; i++) {
+      const tInfo = getTargetInfo(i);
+      const done = i < lvl;
+      const active = i === lvl;
+      const pct = active ? Math.min(100, Math.round((sales / tInfo.targetSales) * 100)) : (done ? 100 : 0);
+      cards.push(`<div class="sub-card" style="text-align:center;border:2px solid ${done ? "#16a34a" : active ? "#f59e0b" : "var(--border)"};background:${done ? "#f0fdf4" : active ? "#fffbeb" : "#fff"};padding:8px;">
+        <div style="font-size:16px;">${done ? "✅" : tInfo.icon} <strong>#${i}</strong></div>
+        <div style="font-size:12px;font-weight:800;">${fmt(tInfo.targetSales)}</div>
+        <div class="muted" style="font-size:10px;">+${fmt(tInfo.prizeCash)}</div>
+        <div class="prog-bar mini" style="margin-top:4px;"><div class="prog-fill ${done ? "" : "orange"}" style="width:${pct}%"></div></div>
+      </div>`);
+    }
+    openPanel(`🎯 100 Sales Targets (#${lvl}/100)`, `Today All Shops: ${fmt(sales)}`, `
+      <div class="grid-3" style="margin-bottom:10px;">
+        ${shopRows.map((sr) => `<div class="kpi-card"><div class="lbl">${sr.name}</div><div class="val positive">${fmt(sr.val)}</div></div>`).join("")}
+      </div>
+      <div class="grid-4">${cards.join("")}</div>`);
+  }
+
+  function startDriveGPS(x, z, label) {
+    const sc = getScene();
+    if (!sc) return;
+    closePanel();
+    sc.setNavTarget(x, z, label, true);
+    state.driving = true;
+    $("btn-drive-toggle").textContent = "🚶 Walk";
+    const dtb = $("btn-drive-thumb"); if (dtb) dtb.textContent = "🚶 Walk";
+    $("drone-banner")?.classList.add("hidden");
+    const db = $("btn-drone-toggle"); if (db) db.textContent = "🛸 Drone";
+    AUDIO.playHorn(state.meta.activeVehicleId || "gold_sports");
+    toast(`🧭 Follow the glowing line to ${label}!`, "good");
+  }
+
   function handleRoute(r) {
     if (r === "customer") openTalkMode(true);
     else if (r === "myshops") openMyShopsPanel();
@@ -525,9 +618,12 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
-          <input id="plot-offer-in" type="number" class="input" style="max-width:130px;" value="${Math.round(currentAsk * 0.9)}" />
-          <button id="btn-plot-neg" class="btn btn-secondary btn-sm">🗣️ Negotiate Price</button>
-          <span class="mini-pill">Current Price: ${fmt(currentAsk)}</span>
+          <button id="btn-plot-mic" class="mic-btn">🎤 Speak Offer</button>
+          <button type="button" class="quick-say-btn" data-po="${Math.round(currentAsk * 0.9)}">-10%</button>
+          <button type="button" class="quick-say-btn" data-po="${Math.round(currentAsk * 0.8)}">-20%</button>
+          <input id="plot-offer-in" type="number" class="input" style="max-width:110px;" value="${Math.round(currentAsk * 0.9)}" />
+          <button id="btn-plot-neg" class="btn btn-secondary btn-sm">🗣️ Offer</button>
+          <span class="mini-pill">${fmt(currentAsk)}</span>
         </div>
         <div class="field"><label>New Shop Name</label><input id="plot-shop-name" class="input" value="${plot.name.split(" ")[0]} Mart" /></div>
         <div class="field"><label>Business Type</label><select id="plot-biz" class="select">${BIZ_TYPES.map((t) => `<option ${t === chosenBiz ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -541,21 +637,37 @@
         chosenBiz = $("plot-biz")?.value || chosenBiz;
         render();
       }));
-      $("btn-plot-neg").addEventListener("click", () => {
-        const offer = Math.round(Number($("plot-offer-in").value || 0));
+      const runPlotOffer = (offerVal) => {
+        const offer = Math.round(Number(offerVal || 0));
+        if (offer <= 0) return;
         if (offer >= currentAsk) {
           currentAsk = offer;
-          negMsg = `Deal! ${fmt(currentAsk)} works for me. Ready to build!`;
+          negMsg = `Deal! ${fmt(currentAsk)} works!`;
         } else if (offer >= plot.minPrice) {
           currentAsk = offer;
-          negMsg = `You drive a smart bargain! Deal at ${fmt(currentAsk)}!`;
+          negMsg = `Smart deal! ${fmt(currentAsk)} accepted!`;
         } else {
           const counter = Math.round((plot.minPrice + currentAsk) / 2);
           currentAsk = counter;
-          negMsg = `Too low for this prime plot! Best I can do is ${fmt(counter)}.`;
+          negMsg = `Best price: ${fmt(counter)}.`;
         }
         VOICE.speak(negMsg, I18N.getLocale(), 0.96, 1.0);
         render();
+      };
+      $("btn-plot-neg").addEventListener("click", () => runPlotOffer($("plot-offer-in").value));
+      document.querySelectorAll("[data-po]").forEach((b) => b.addEventListener("click", () => runPlotOffer(b.dataset.po)));
+      $("btn-plot-mic")?.addEventListener("click", () => {
+        VOICE.unlock();
+        VOICE.startListening({
+          locale: I18N.getLocale(),
+          onState: (on) => { const mb = $("btn-plot-mic"); if (mb) { mb.classList.toggle("listening", on); mb.textContent = on ? "🔴 Listening..." : "🎤 Speak Offer"; } },
+          onResult: (txt) => {
+            const m = txt.replace(/,/g, "").match(/\d+/);
+            if (m) runPlotOffer(Number(m[0]));
+            else runPlotOffer(Math.round(currentAsk * 0.88));
+          },
+          onError: () => toast("Tap -10% or -20%!", "warn"),
+        });
       });
       $("btn-plot-buy").addEventListener("click", async () => {
         const sName = ($("plot-shop-name")?.value || "My Shop").trim();
@@ -595,7 +707,7 @@
       <div class="grid-2">${allShops.map((s) => {
         const hired = helpers.find((h) => h.shopKey === s.key);
         return `<div class="sub-card">
-          <h4>🏬 ${s.name}</h4>
+          <div style="display:flex;justify-content:space-between;align-items:center;"><h4>🏬 ${s.name}</h4><span class="mini-pill">${fmt((state.meta.shopSales || {})[s.key] || 0)}</span></div>
           <div class="muted" style="margin-bottom:6px;">${s.biz}</div>
           ${hired
             ? `<div style="background:#dcfce7;padding:6px 8px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:6px;">👷 ${hired.name} (${hired.role}) • ${fmt(hired.wage)}/day • +${fmt(hired.passive)}/16s</div>`
@@ -611,7 +723,7 @@
     $("ms-fly").addEventListener("click", () => openFlightPanel());
     document.querySelectorAll("[data-vis]").forEach((b) => b.addEventListener("click", () => {
       const [vx, vz] = b.dataset.vis.split(",").map(Number);
-      closePanel(); getScene()?.teleportTo(vx, vz); toast("Arrived at your shop!", "good");
+      startDriveGPS(vx, vz, "Your Shop");
     }));
     document.querySelectorAll("[data-jet]").forEach((b) => b.addEventListener("click", () => {
       const [vx, vz, nm] = b.dataset.jet.split(",");
@@ -1005,32 +1117,23 @@
       });
       state.customerFinalized = true;
       const rev = Number(res.revenue), netProf = Number(res.net_profit);
-      state.meta.dailySales = (state.meta.dailySales || 0) + rev;
-      saveMeta();
-      if (netProf >= 0) { AUDIO.playCashRegister(); if (getScene()) getScene().celebrateCustomer(c.product_id); toast(`Deal closed! Handing over ${c.product_name}! Profit +${fmt(netProf)}`, "good"); }
-      else { AUDIO.playSad(); toast(`Sold at a LOSS: ${fmt(netProf)}`, "bad"); }
+      addShopDailySale("hq_main", rev);
+      if (netProf >= 0) { AUDIO.playCashRegister(); if (getScene()) getScene().celebrateCustomer(c.product_id); toast(`+${fmt(netProf)}!`, "good"); }
+      else { AUDIO.playSad(); toast(`LOSS ${fmt(netProf)}`, "bad"); }
+      await checkTargetProgress();
       await refreshState();
-      const ch = getTodayChallenge();
-      if (!state.meta.dailyClaimed && state.meta.dailySales >= ch.targetSales) {
-        state.meta.dailyClaimed = true;
-        if (!state.meta.giftedRewards.includes(ch.giftId)) state.meta.giftedRewards.push(ch.giftId);
-        saveMeta(); updateHUD(); exitTalkMode();
-        showCelebration("🎁", "DAILY TARGET COMPLETE!", `Sold ${fmt(ch.targetSales)} today!`, `GIFT: ${ch.giftLabel}`);
-        state.activeCustomer = null; setTimeout(spawnBackgroundCustomer, 2000);
-        return;
-      }
-      setTimeout(() => { exitTalkMode(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 2800);
+      setTimeout(() => { exitTalkMode(); state.activeCustomer = null; spawnBackgroundCustomer(); }, 2600);
     } catch (err) { toast(err.message, "bad"); }
   }
 
   // ---------- Competition / Stages / Suppliers / Shop / P&L / More ----------
   function openCompetePanel() {
     const board = MP.getLeaderboard();
-    const ch = getTodayChallenge();
+    const ch = getTargetInfo(state.meta.targetLevel || 1);
     const pct = Math.min(100, Math.round(((state.meta.dailySales || 0) / ch.targetSales) * 100));
     openPanel("🏆 4-Player Shop Competition & Business King", `Active Market: ${DATA.getMarket(state.meta.activeMarketId).shortName}`, `
       <div class="sub-card" style="border:2px solid #f59e0b;background:#fffbeb;margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;"><strong>🎯 Daily Target: ${fmt(ch.targetSales)}</strong><span class="mini-pill">${state.meta.dailyClaimed ? "✅ WON" : ch.giftLabel}</span></div>
+        <div style="display:flex;justify-content:space-between;"><strong>${ch.icon} Target #${ch.level}/100: ${fmt(ch.targetSales)}</strong><span class="mini-pill">${ch.giftLabel}</span></div>
         <div class="prog-bar"><div class="prog-fill orange" style="width:${pct}%"></div></div>
       </div>
       ${board.map((p) => `<div class="rank-row ${p.isKing ? "king" : ""} ${p.isYou ? "you" : ""}">
@@ -1053,7 +1156,7 @@
           await api("/wallet/tx", { method: "POST", body: JSON.stringify({ player_id: state.playerId, amount: -Math.min(totalWages, Number(state.game.finance.cash || 0)), tx_type: "salary", profit_delta: -totalWages, description: `Daily wages (${state.meta.helpers.length} helpers)` }) });
         } catch (_) {}
       }
-      state.meta.dailySales = 0; state.meta.dailyClaimed = false; saveMeta();
+      state.meta.dailySales = 0; state.meta.dailyClaimed = false; state.meta.shopSales = {}; saveMeta();
       MP.resetDailySales(won ? null : top?.id);
       await api(`/day/advance?player_id=${state.playerId}&business_id=${state.game.business.id}`, { method: "POST" });
       await refreshState(); closePanel();
@@ -1093,14 +1196,29 @@
         <div class="field"><label>Offer ₹/unit</label><input id="sup-offer" type="number" class="input" value="200" min="1" /></div>
       </div>
       <div id="sup-reply" class="muted hidden" style="padding:8px;border-radius:10px;background:#f0fdf4;margin-bottom:10px;font-weight:700;"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button id="btn-sup-neg" class="btn btn-secondary btn-sm">🗣️ Negotiate (Voice)</button>
-        <button id="btn-sup-buy" class="btn btn-success btn-sm">🛒 Buy &amp; Load Stock</button>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+        <button id="btn-sup-mic" class="mic-btn">🎤 Speak Offer</button>
+        <button type="button" class="quick-say-btn" data-sq="10">Bulk 10!</button>
+        <button type="button" class="quick-say-btn" data-sd="20">-₹20 Off</button>
+        <button id="btn-sup-neg" class="btn btn-secondary btn-sm">🗣️ Negotiate</button>
+        <button id="btn-sup-buy" class="btn btn-success btn-sm">🛒 Buy &amp; Load</button>
       </div>`);
-    $("btn-sup-visit").addEventListener("click", () => {
-      closePanel();
-      getScene()?.teleportTo(-38, -0.2);
-      toast("Arrived at Wholesale Hub! Talk to Supplier Raj.", "good");
+    $("btn-sup-visit").addEventListener("click", () => startDriveGPS(-38, -0.2, "Wholesale Hub"));
+    document.querySelectorAll("[data-sq]").forEach((b) => b.addEventListener("click", () => { $("sup-qty").value = 10; $("btn-sup-neg").click(); }));
+    document.querySelectorAll("[data-sd]").forEach((b) => b.addEventListener("click", () => { $("sup-offer").value = Math.max(20, Number($("sup-offer").value) - 20); $("btn-sup-neg").click(); }));
+    $("btn-sup-mic")?.addEventListener("click", () => {
+      VOICE.unlock();
+      VOICE.startListening({
+        locale: I18N.getLocale(),
+        onState: (on) => { const mb = $("btn-sup-mic"); if (mb) { mb.classList.toggle("listening", on); mb.textContent = on ? "🔴 Listening..." : "🎤 Speak Offer"; } },
+        onResult: (txt) => {
+          const m = txt.replace(/,/g, "").match(/\d+/g);
+          if (m && m.length >= 2) { $("sup-qty").value = m[0]; $("sup-offer").value = m[1]; }
+          else if (m) { $("sup-offer").value = m[0]; }
+          $("btn-sup-neg").click();
+        },
+        onError: () => toast("Tap Bulk 10 or -₹20 Off!", "warn"),
+      });
     });
     $("btn-sup-neg").addEventListener("click", async () => {
       try {
@@ -1137,12 +1255,21 @@
 
   function openFinancePanel() {
     const f = state.game.finance;
-    openPanel("📊 Profit & Loss", "Deterministic Decimal math", `
-      <div class="grid-4" style="margin-bottom:10px;">
+    const ss = state.meta.shopSales || {};
+    const plots = state.meta.builtPlots || [];
+    const shopRows = [
+      { name: `🏪 ${state.game.business.name}`, val: ss.hq_main || 0 },
+      ...plots.map((bp) => ({ name: `🏬 ${bp.name}`, val: ss[bp.plotId] || 0 })),
+    ];
+    openPanel("📊 Profit & Loss • Daily Shop Sales", `Target #${state.meta.targetLevel || 1}/100`, `
+      <div class="grid-4" style="margin-bottom:8px;">
         <div class="kpi-card"><div class="lbl">Cash</div><div class="val positive">${fmt(f.cash)}</div></div>
         <div class="kpi-card"><div class="lbl">Net Worth</div><div class="val" style="color:var(--brand-blue)">${fmt(f.net_worth)}</div></div>
         <div class="kpi-card"><div class="lbl">Revenue</div><div class="val">${fmt(f.total_revenue)}</div></div>
         <div class="kpi-card"><div class="lbl">Net Profit</div><div class="val ${Number(f.net_profit) >= 0 ? "positive" : "negative"}">${fmt(f.net_profit)}</div></div>
+      </div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        ${shopRows.map((sr) => `<div class="kpi-card" style="background:#f0fdf4;border-color:#86efac;"><div class="lbl">${sr.name}</div><div class="val positive">${fmt(sr.val)}</div></div>`).join("")}
       </div>
       <div style="max-height:220px;overflow-y:auto;"><table class="tx-table"><thead><tr><th>Day</th><th>Type</th><th>Description</th><th>Amount</th></tr></thead>
         <tbody>${f.transactions.map((tx) => `<tr><td>D${tx.day_number}</td><td>${tx.tx_type}</td><td>${tx.description}</td><td class="${Number(tx.amount) >= 0 ? "positive" : "negative"}">${fmt(tx.amount)}</td></tr>`).join("")}</tbody></table></div>`);

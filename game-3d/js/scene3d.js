@@ -329,7 +329,31 @@ class BusinessCity3D {
     this._buildAirport(52, -20);
     this.airportPos = new THREE.Vector3(52, 0, -16);
 
-    // === 8. 6 BUILDABLE EMPTY COMMERCIAL PLOTS (Tap in Drone View to Negotiate & Build Shops!) ===
+    // Distance pill & live 3D GPS route line / beacon (for real driving navigation!)
+    this.navTarget = null;
+    this.navGroup = new THREE.Group();
+    const nMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
+    const nGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    this.navLine = new THREE.Line(nGeo, nMat);
+    this.navGroup.add(this.navLine);
+    const nRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.4, 2.0, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+    );
+    nRing.rotation.x = -Math.PI / 2; nRing.position.y = 0.20;
+    this.navRing = nRing;
+    this.navGroup.add(nRing);
+    const nArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.95, 2.2, 6),
+      this._mat(0xfacc15, 0.2, 0.6, null, 0xf59e0b, 0.75)
+    );
+    nArrow.rotation.x = Math.PI; nArrow.position.y = 5.4;
+    this.navArrow = nArrow;
+    this.navGroup.add(nArrow);
+    this.navGroup.visible = false;
+    this.scene.add(this.navGroup);
+
+    // 6 BUILDABLE EMPTY COMMERCIAL PLOTS (Tap in Drone View to Negotiate & Build Shops!)
     WORLD_PLOTS.forEach((p) => this._buildPlotMarker(p));
 
     // === 9. EMPIRE BANK & ACADEMY (EAST) ===
@@ -1093,6 +1117,27 @@ class BusinessCity3D {
       this.walkTarget = null;
     }
     this.droneMode = false;
+  }
+
+  setNavTarget(x, z, label = "Shop", autoDrive = true) {
+    this.navTarget = { x: Number(x), z: Number(z), label };
+    this.droneMode = false;
+    if (this.navGroup) {
+      this.navGroup.visible = true;
+      this.navRing.position.set(this.navTarget.x, 0.20, this.navTarget.z);
+      this.navArrow.position.set(this.navTarget.x, 5.4, this.navTarget.z);
+    }
+    if (autoDrive && !this.drivingMode) {
+      this.ownsCar = true;
+      if (this.playerCar) this.playerCar.visible = true;
+      this.setDriving(true);
+    }
+  }
+
+  clearNavTarget() {
+    this.navTarget = null;
+    if (this.navGroup) this.navGroup.visible = false;
+    if (this.onNavUpdate) this.onNavUpdate(null);
   }
 
   _buildPlayerCar(vehicleType = "gold_sports") {
@@ -1901,6 +1946,28 @@ class BusinessCity3D {
         animateRealisticCharacter(this.playerMesh, dt, t, speedRatio);
       }
       actorPos.copy(actor.position);
+
+      // Live 3D GPS Route Line, Bouncing Arrow & Arrival Check (Real Driving Navigation!)
+      if (this.navTarget && this.navGroup?.visible) {
+        const dxN = this.navTarget.x - actorPos.x;
+        const dzN = this.navTarget.z - actorPos.z;
+        const dist = Math.hypot(dxN, dzN);
+        const posArr = this.navLine.geometry.attributes.position.array;
+        posArr[0] = actorPos.x; posArr[1] = 0.28; posArr[2] = actorPos.z;
+        posArr[3] = this.navTarget.x; posArr[4] = 0.28; posArr[5] = this.navTarget.z;
+        this.navLine.geometry.attributes.position.needsUpdate = true;
+        this.navArrow.position.y = 5.2 + Math.sin(t * 5.5) * 0.65;
+        this.navArrow.rotation.y += dt * 2.5;
+        const scR = 1 + Math.sin(t * 5) * 0.16;
+        this.navRing.scale.setScalar(scR);
+        if (dist < 6.8) {
+          const arrivedLabel = this.navTarget.label;
+          this.clearNavTarget();
+          if (this.onNavArrive) this.onNavArrive(arrivedLabel);
+        } else if (this.onNavUpdate) {
+          this.onNavUpdate({ label: this.navTarget.label, dist: Math.round(dist) });
+        }
+      }
 
       // Proximity zone check for Wholesale Hub, Airport Jet & Empty FOR SALE Plots!
       if (this.onProximity) {
