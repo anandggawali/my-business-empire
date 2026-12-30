@@ -275,6 +275,8 @@
     $("daily-hud-card").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
     $("hud-trophy-pill").addEventListener("click", () => { AUDIO.playPop(); openCompetePanel(); });
 
+    const fleetBtn = $("btn-fleet-open");
+    if (fleetBtn) fleetBtn.addEventListener("click", () => { AUDIO.unlock(); AUDIO.playPop(); openRewardsPanel(); });
     $("btn-drive-toggle").addEventListener("click", () => {
       const sc = getScene();
       if (!sc) return;

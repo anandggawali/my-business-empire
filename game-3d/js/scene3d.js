@@ -286,21 +286,41 @@ class BusinessCity3D {
     [[-26, 4], [-26, 15], [26, 4], [26, 14], [-5, 22], [5, 22], [-34, 15], [34, -14], [-14, -14], [14, -14]].forEach(([x, z], i) => this._buildTree(x, z, 0.9 + (i % 3) * 0.22));
 
     // Real-time fleet showcasing ALL 6 exact Royal Navy, Gold & Cream vehicles!
+    // Starting positions placed RIGHT across the visible plaza boulevard so posh cars appear immediately!
     this.vehicleHeadBeams = [];
     this.vehicleHeadMats = [];
+    const spawnTraffic = (type, col, x, z, axis, dir, spd) => {
+      const v = this._buildVehicle(type, col, x, z, axis, dir, spd);
+      v.mesh.scale.setScalar(1.12);
+      this.cars.push(v);
+    };
     // Horizontal boulevard — eastbound (z=7.6)
-    this.cars.push(this._buildVehicle("gold_sports", 0xd9be7a, -36, 7.6, "x", 1, 7.4));
-    this.cars.push(this._buildVehicle("royal_sedan", 0x18294c, -14, 7.6, "x", 1, 5.6));
-    this.cars.push(this._buildVehicle("premium_express", 0x1d416b, 10, 7.6, "x", 1, 4.9));
+    spawnTraffic("gold_sports", 0xd9be7a, -10.5, 7.6, "x", 1, 6.2);
+    spawnTraffic("royal_sedan", 0x18294c, -1.5, 7.6, "x", 1, 5.2);
+    spawnTraffic("premium_express", 0x1d416b, 9.5, 7.6, "x", 1, 4.7);
     // Horizontal boulevard — westbound (z=10.8)
-    this.cars.push(this._buildVehicle("royal_auto", 0x181a1f, 34, 10.8, "x", -1, 4.6));
-    this.cars.push(this._buildVehicle("luxury_suv", 0x25508a, 6, 10.8, "x", -1, 6.2));
-    this.cars.push(this._buildVehicle("solar_ev_van", 0x3f918d, -24, 10.8, "x", -1, 5.4));
+    spawnTraffic("royal_auto", 0x181a1f, 11.5, 10.8, "x", -1, 4.5);
+    spawnTraffic("luxury_suv", 0x25508a, 1.5, 10.8, "x", -1, 5.6);
+    spawnTraffic("solar_ev_van", 0x3f918d, -10.0, 10.8, "x", -1, 5.1);
     // West vertical avenue (x=-21)
-    this.cars.push(this._buildVehicle("luxury_suv", 0x25508a, -19.2, 24, "z", -1, 5.5));
+    spawnTraffic("luxury_suv", 0x25508a, -19.2, 22, "z", -1, 5.4);
     // East vertical avenue (x=22)
-    this.cars.push(this._buildVehicle("royal_auto", 0x181a1f, 20.2, -22, "z", 1, 4.8));
-    this.cars.push(this._buildVehicle("solar_ev_van", 0x3f918d, 23.8, 28, "z", -1, 5.2));
+    spawnTraffic("royal_auto", 0x181a1f, 20.2, -18, "z", 1, 4.8);
+    spawnTraffic("solar_ev_van", 0x3f918d, 23.8, 22, "z", -1, 5.0);
+
+    // Gleaming parked posh showcase vehicles flanking the open market plaza (clickable -> Royal Fleet Garage!)
+    this.parkedShowcase = [];
+    const park = (type, col, x, z, ry) => {
+      const v = this._buildVehicle(type, col, x, z, "x", 1, 0);
+      v.mesh.rotation.y = ry;
+      v.mesh.scale.setScalar(1.08);
+      v.mesh.userData = { panel: "rewards" };
+      this.interactables.push(v.mesh);
+      this.parkedShowcase.push(v.mesh);
+    };
+    park("gold_sports", 0xd9be7a, -11.4, 4.4, 0.28);
+    park("royal_sedan", 0x18294c, 11.4, 4.4, -0.28);
+    park("premium_express", 0x1d416b, -15.6, 1.4, 0.42);
   }
 
   _buildHeroShop() {
@@ -1771,10 +1791,12 @@ class BusinessCity3D {
       this.camera.position.lerp(camPos, 0.12);
       this.camera.lookAt(lookAt);
     } else {
-      const distZ = this.drivingMode ? 18.5 : 15.2;
-      const distY = this.drivingMode ? 10.5 : 9.8;
-      this.camera.position.lerp(new THREE.Vector3(actorPos.x * 0.85, distY, actorPos.z + distZ), 0.08);
-      this.camera.lookAt(actorPos.x * 0.85, 1.6, actorPos.z - 2.4);
+      // Wide open-world framing so BOTH the shops AND the full boulevard with running posh cars stay visible ABOVE the bottom dock!
+      const distZ = this.drivingMode ? 19.5 : 22.8;
+      const distY = this.drivingMode ? 11.2 : 12.6;
+      const lookOffsetZ = this.drivingMode ? -1.4 : 2.2;
+      this.camera.position.lerp(new THREE.Vector3(actorPos.x * 0.82, distY, actorPos.z + distZ), 0.08);
+      this.camera.lookAt(actorPos.x * 0.82, 1.4, actorPos.z + lookOffsetZ);
     }
 
     this.renderer.render(this.scene, this.camera);
