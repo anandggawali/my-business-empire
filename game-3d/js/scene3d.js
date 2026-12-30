@@ -25,8 +25,8 @@ const VEHICLE_SPECS = {
     wheels: [ { u: 0.03, v: -0.24, rx: 0.092, ry: 0.165 }, { u: 0.40, v: -0.02, rx: 0.076, ry: 0.140 } ],
   },
   royal_sedan: {
-    img: "./assets/vehicles/veh_royal_sedan.png?v=5.1", h: 2.15, asp: 312 / 178, halfLen: 1.98, rim: "#e8be66", spokes: 8,
-    wheels: [ { u: -0.02, v: -0.28, rx: 0.084, ry: 0.145 }, { u: 0.37, v: -0.05, rx: 0.070, ry: 0.120 } ],
+    img: "./assets/vehicles/veh_royal_sedan.png?v=5.2", h: 2.15, asp: 312 / 178, halfLen: 1.98, rim: "#e8be66", spokes: 8,
+    wheels: [ { u: -0.03, v: -0.30, rx: 0.068, ry: 0.125 }, { u: 0.35, v: -0.08, rx: 0.056, ry: 0.105 } ],
   },
   premium_express: {
     img: "./assets/vehicles/veh_premium_express.png?v=5.1", h: 2.65, asp: 293 / 232, halfLen: 2.00, rim: "#e8be66", spokes: 5,
@@ -897,7 +897,7 @@ class BusinessCity3D {
       const ww = sw * wh.rx * 1.95;
       const wht = sh * wh.ry * 1.95;
       wsp.scale.set(ww, wht, 1);
-      wsp.position.set((facingRight ? -wh.u : wh.u) * sw, sh * 0.47 + wh.v * sh, 0.08);
+      wsp.position.set((facingRight ? -wh.u : wh.u) * sw, sh * 0.47 + wh.v * sh, 0.005);
       wsp.renderOrder = 4;
       chassis.add(wsp);
       wheelSpinners.push({ sprite: wsp, spec: wh });
@@ -933,9 +933,9 @@ class BusinessCity3D {
     vObj.beam = beam;
     this.vehicleHeadBeams.push(beam);
 
-    const brakeDot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), brakeMat);
-    brakeDot.position.set(facingRight ? -sw * 0.42 : sw * 0.42, 0.65, 0.15);
-    brakeDot.visible = false; // Hidden by default so parked showcase cars never show a red dot!
+    const brakeDot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.08), brakeMat);
+    brakeDot.position.set(facingRight ? -sw * 0.40 : sw * 0.40, 0.72, -0.05);
+    brakeDot.visible = false; // Subtle rear brake flare tucked cleanly against the car when stopping!
     g.add(brakeDot);
     vObj.brakeDot = brakeDot;
 
@@ -1102,12 +1102,12 @@ class BusinessCity3D {
     if (this.playerCar) this.scene.remove(this.playerCar);
     this.activeVehicleType = vehicleType;
     this.playerCarObj = this._buildVehicle(vehicleType, 0xd9be7a, prevPos.x, prevPos.z, "x", 1, 0);
-    // Add bright golden-cyan halo ring under player's active driven vehicle so it's always unmistakable!
+    // Add bright golden halo ring lifted cleanly ABOVE raised sandstone plaza tiles (y=0.14)!
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.75, 2.08, 32),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
     );
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.145; ring.renderOrder = 1;
     this.playerCarObj.mesh.add(ring);
     this.playerCarObj.mesh.rotation.y = prevRot;
     this.playerCarObj.mesh.visible = wasVis;
