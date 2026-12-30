@@ -9,28 +9,83 @@ import {
   createPlazaMedallionTexture, createPremiumExpressTexture, createRoyalGrilleTexture,
   createSandstoneTexture, createSidewalkTexture, createSignTexture,
   createSkyDomeTexture, createSolarRoofTexture, createSolarVanSideTexture,
+  createWheelDiscTexture,
 } from "./textures.js";
 import { animateRealisticCharacter, createRealisticCharacter, pulseCharacterMouth, setCharacterFacing, triggerCharacterGreeting } from "./characters.js";
 
-// Exact uploaded Royal Navy, Gold & Cream vehicle artworks rendered as live animated transparent 3D cutouts!
-const VEH_TEX_LOADER = new THREE.TextureLoader();
+// Bulletproof dual-direction canvas texture loader for all 6 exact vehicle cutouts!
+// Never clones an unloaded texture (fixes invisible cars while driving!).
 const VEHICLE_SPECS = {
-  luxury_suv:      { img: "./assets/vehicles/veh_luxury_suv.png",      h: 2.35, asp: 333 / 272, halfLen: 1.95 },
-  gold_sports:     { img: "./assets/vehicles/veh_gold_sports.png",     h: 1.72, asp: 317 / 181, halfLen: 1.75 },
-  royal_sedan:     { img: "./assets/vehicles/veh_royal_sedan.png",     h: 2.25, asp: 325 / 277, halfLen: 1.95 },
-  premium_express: { img: "./assets/vehicles/veh_premium_express.png", h: 2.55, asp: 341 / 280, halfLen: 2.00 },
-  solar_ev_van:    { img: "./assets/vehicles/veh_solar_ev_van.png",    h: 2.38, asp: 323 / 255, halfLen: 2.00 },
-  royal_auto:      { img: "./assets/vehicles/veh_royal_auto.png",      h: 2.25, asp: 267 / 269, halfLen: 1.28 },
+  luxury_suv: {
+    img: "./assets/vehicles/veh_luxury_suv.png?v=5.1", h: 2.30, asp: 313 / 199, halfLen: 1.95, rim: "#e8be66", spokes: 6,
+    wheels: [ { u: 0.02, v: -0.25, rx: 0.088, ry: 0.145 }, { u: 0.42, v: -0.05, rx: 0.072, ry: 0.125 } ],
+  },
+  gold_sports: {
+    img: "./assets/vehicles/veh_gold_sports.png?v=5.1", h: 1.85, asp: 304 / 162, halfLen: 1.80, rim: "#f5cf6e", spokes: 7,
+    wheels: [ { u: 0.03, v: -0.24, rx: 0.092, ry: 0.165 }, { u: 0.40, v: -0.02, rx: 0.076, ry: 0.140 } ],
+  },
+  royal_sedan: {
+    img: "./assets/vehicles/veh_royal_sedan.png?v=5.1", h: 2.15, asp: 312 / 178, halfLen: 1.98, rim: "#e8be66", spokes: 8,
+    wheels: [ { u: -0.02, v: -0.28, rx: 0.084, ry: 0.145 }, { u: 0.37, v: -0.05, rx: 0.070, ry: 0.120 } ],
+  },
+  premium_express: {
+    img: "./assets/vehicles/veh_premium_express.png?v=5.1", h: 2.65, asp: 293 / 232, halfLen: 2.00, rim: "#e8be66", spokes: 5,
+    wheels: [ { u: 0.06, v: -0.28, rx: 0.078, ry: 0.110 }, { u: 0.38, v: -0.14, rx: 0.066, ry: 0.098 } ],
+  },
+  solar_ev_van: {
+    img: "./assets/vehicles/veh_solar_ev_van.png?v=5.1", h: 2.50, asp: 307 / 222, halfLen: 2.00, rim: "#fde68a", spokes: 6,
+    wheels: [ { u: -0.02, v: -0.29, rx: 0.085, ry: 0.125 } ],
+  },
+  royal_auto: {
+    img: "./assets/vehicles/veh_royal_auto.png?v=5.1", h: 2.38, asp: 239 / 232, halfLen: 1.32, rim: "#e2e8f0", spokes: 6,
+    wheels: [ { u: -0.34, v: -0.34, rx: 0.080, ry: 0.098 }, { u: 0.39, v: -0.22, rx: 0.084, ry: 0.102 } ],
+  },
 };
-const VEHICLE_BASE_TEX = {};
-function getVehicleTexture(type) {
+
+const VEHICLE_TEX_PAIRS = {};
+const VEHICLE_SUBSCRIBERS = {};
+const WHEEL_DISC_TEX_CACHE = {};
+
+function getWheelDiscTex(rimHex, spokes) {
+  const k = `${rimHex}_${spokes}`;
+  if (!WHEEL_DISC_TEX_CACHE[k]) WHEEL_DISC_TEX_CACHE[k] = createWheelDiscTexture(rimHex, spokes);
+  return WHEEL_DISC_TEX_CACHE[k];
+}
+
+function subscribeVehicleTex(type, sprite, getFacingRight) {
   const key = VEHICLE_SPECS[type] ? type : "gold_sports";
-  if (!VEHICLE_BASE_TEX[key]) {
-    const tex = VEH_TEX_LOADER.load(VEHICLE_SPECS[key].img);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    VEHICLE_BASE_TEX[key] = tex;
+  if (VEHICLE_TEX_PAIRS[key]) {
+    sprite.material.map = getFacingRight() ? VEHICLE_TEX_PAIRS[key].right : VEHICLE_TEX_PAIRS[key].left;
+    sprite.material.needsUpdate = true;
+    return;
   }
-  return VEHICLE_BASE_TEX[key].clone();
+  if (!VEHICLE_SUBSCRIBERS[key]) {
+    VEHICLE_SUBSCRIBERS[key] = [];
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const mk = (flip) => {
+        const cv = document.createElement("canvas");
+        cv.width = img.width; cv.height = img.height;
+        const cx = cv.getContext("2d");
+        if (flip) { cx.translate(img.width, 0); cx.scale(-1, 1); }
+        cx.drawImage(img, 0, 0);
+        const t = new THREE.CanvasTexture(cv);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      };
+      const pair = { left: mk(false), right: mk(true) };
+      VEHICLE_TEX_PAIRS[key] = pair;
+      (VEHICLE_SUBSCRIBERS[key] || []).forEach(({ sp, fn }) => {
+        sp.material.map = fn() ? pair.right : pair.left;
+        sp.material.needsUpdate = true;
+      });
+      VEHICLE_SUBSCRIBERS[key] = [];
+    };
+    img.src = VEHICLE_SPECS[key].img;
+  }
+  VEHICLE_SUBSCRIBERS[key].push({ sp: sprite, fn: getFacingRight });
 }
 
 export const WORLD_PLOTS = [
@@ -806,40 +861,64 @@ class BusinessCity3D {
 
     if (!this.vehicleHeadBeams) this.vehicleHeadBeams = [];
     if (!this.vehicleHeadMats) this.vehicleHeadMats = [];
+    if (!this.dustPuffs) this.dustPuffs = [];
 
     // Grounded soft oval road shadow under the real illustrated vehicle cutout
     const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(spec.halfLen * 0.92, 24),
+      new THREE.CircleGeometry(spec.halfLen * 0.94, 24),
       new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.34, depthWrite: false })
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.set(1.08, 0.44, 1);
+    shadow.scale.set(1.10, 0.44, 1);
     shadow.position.y = 0.05;
     g.add(shadow);
 
-    // Pure transparent camera-facing sprite cutout using the user's EXACT vehicle artwork!
-    const tex = getVehicleTexture(key);
-    // Vehicle PNGs naturally face LEFT (-x); flip horizontally when driving RIGHT (+x)!
+    // Pure transparent camera-facing sprite cutout using bulletproof dual-direction canvas textures!
     const facingRight = axis === "x" ? dir > 0 : dir < 0;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.repeat.set(facingRight ? -1 : 1, 1);
-    tex.offset.set(facingRight ? 1 : 0, 0);
+    const sw = spec.h * spec.asp;
+    const sh = spec.h;
     const sprMat = new THREE.SpriteMaterial({
-      map: tex,
       transparent: true,
-      alphaTest: 0.08,
-      depthWrite: true,
+      alphaTest: 0.06,
+      depthWrite: false,
     });
     const sprite = new THREE.Sprite(sprMat);
-    const sw = spec.h * spec.asp;
-    sprite.scale.set(sw, spec.h, 1);
-    sprite.position.y = spec.h * 0.47;
+    sprite.scale.set(sw, sh, 1);
+    sprite.position.y = sh * 0.47;
+    sprite.renderOrder = 2;
     chassis.add(sprite);
 
-    // Subtle glowing headlight beam cone + crimson brake light dot for real-time day/night & braking feedback!
+    // Attach 60 FPS REAL rotating golden/silver alloy wheel-spoke sprites at exact hub coordinates!
+    const wheelTex = getWheelDiscTex(spec.rim, spec.spokes);
+    const wheelSpinners = [];
+    (spec.wheels || []).forEach((wh) => {
+      const wm = new THREE.SpriteMaterial({ map: wheelTex, transparent: true, depthWrite: false, opacity: 0.92 });
+      const wsp = new THREE.Sprite(wm);
+      const ww = sw * wh.rx * 1.95;
+      const wht = sh * wh.ry * 1.95;
+      wsp.scale.set(ww, wht, 1);
+      wsp.position.set((facingRight ? -wh.u : wh.u) * sw, sh * 0.47 + wh.v * sh, 0.08);
+      wsp.renderOrder = 4;
+      chassis.add(wsp);
+      wheelSpinners.push({ sprite: wsp, spec: wh });
+    });
+
+    const vObj = {
+      mesh: g, chassis, sprite, shadow, beam: null, brakeDot: null,
+      wheelSpinners, sw, sh,
+      facingRight, type: key, axis, dir,
+      baseSpeed: speed, curSpeed: speed, halfLen: spec.halfLen,
+      wheels: [], frontWheels: [], brakeMat: null, headMat: null,
+      hornBoost: 0, puffTimer: Math.random() * 0.25,
+    };
+    subscribeVehicleTex(key, sprite, () => vObj.facingRight);
+
+    // Subtle glowing headlight beam cone (visible at Sunset/Night!) + brake flare dot (ONLY visible when braking!)
     const headMat = this._mat(0xfef9c3, 0.1, 0.1, null, 0xfef08a, 0.95);
-    const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.4);
+    const brakeMat = this._mat(0x991b1b, 0.15, 0.1, null, 0xef4444, 0.55);
     this.vehicleHeadMats.push(headMat);
+    vObj.headMat = headMat;
+    vObj.brakeMat = brakeMat;
 
     const beam = new THREE.Mesh(
       new THREE.ConeGeometry(1.15, 4.2, 16, 1, true),
@@ -851,35 +930,48 @@ class BusinessCity3D {
     beam.rotation.y = facingRight ? 0 : Math.PI;
     beam.visible = this.timeMode > 0;
     g.add(beam);
+    vObj.beam = beam;
     this.vehicleHeadBeams.push(beam);
 
-    const brakeDot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), brakeMat);
+    const brakeDot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), brakeMat);
     brakeDot.position.set(facingRight ? -sw * 0.42 : sw * 0.42, 0.65, 0.15);
+    brakeDot.visible = false; // Hidden by default so parked showcase cars never show a red dot!
     g.add(brakeDot);
+    vObj.brakeDot = brakeDot;
 
     g.position.set(x, parent === this.scene ? 0 : z, parent === this.scene ? z : 0);
     parent.add(g);
-    return {
-      mesh: g, chassis, sprite, tex, shadow, beam, brakeDot,
-      facingRight, type: key, axis, dir,
-      baseSpeed: speed, curSpeed: speed, halfLen: spec.halfLen,
-      wheels: [], frontWheels: [], brakeMat, headMat,
-      hornBoost: 0,
-    };
+    return vObj;
   }
 
   _setVehicleFacing(vObj, faceRight) {
-    if (!vObj || !vObj.tex || vObj.facingRight === faceRight) return;
+    if (!vObj || vObj.facingRight === faceRight) return;
     vObj.facingRight = faceRight;
-    vObj.tex.repeat.set(faceRight ? -1 : 1, 1);
-    vObj.tex.offset.set(faceRight ? 1 : 0, 0);
-    vObj.tex.needsUpdate = true;
-    const sw = vObj.sprite.scale.x;
+    const pair = VEHICLE_TEX_PAIRS[vObj.type];
+    if (pair && vObj.sprite) {
+      vObj.sprite.material.map = faceRight ? pair.right : pair.left;
+      vObj.sprite.material.needsUpdate = true;
+    }
+    const sw = vObj.sw || 3.2;
+    (vObj.wheelSpinners || []).forEach(({ sprite, spec }) => {
+      sprite.position.x = (faceRight ? -spec.u : spec.u) * sw;
+    });
     if (vObj.beam) {
       vObj.beam.position.x = faceRight ? sw * 0.45 + 1.8 : -(sw * 0.45 + 1.8);
       vObj.beam.rotation.y = faceRight ? 0 : Math.PI;
     }
     if (vObj.brakeDot) vObj.brakeDot.position.x = faceRight ? -sw * 0.42 : sw * 0.42;
+  }
+
+  _spawnDustPuff(x, z, facingRight, offsetX = 1.4) {
+    if (!this.dustPuffs || this.dustPuffs.length > 28) return;
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfef9ee, transparent: true, opacity: 0.48, depthWrite: false })
+    );
+    m.position.set(x + (facingRight ? -offsetX : offsetX), 0.28, z + (Math.random() - 0.5) * 0.35);
+    this.scene.add(m);
+    this.dustPuffs.push({ mesh: m, age: 0, vx: (facingRight ? -1 : 1) * (1.2 + Math.random() * 0.8), vy: 0.55 + Math.random() * 0.35 });
   }
 
   _buildAirport(x, z) {
@@ -1010,6 +1102,13 @@ class BusinessCity3D {
     if (this.playerCar) this.scene.remove(this.playerCar);
     this.activeVehicleType = vehicleType;
     this.playerCarObj = this._buildVehicle(vehicleType, 0xd9be7a, prevPos.x, prevPos.z, "x", 1, 0);
+    // Add bright golden-cyan halo ring under player's active driven vehicle so it's always unmistakable!
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.08, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
+    this.playerCarObj.mesh.add(ring);
     this.playerCarObj.mesh.rotation.y = prevRot;
     this.playerCarObj.mesh.visible = wasVis;
     this.playerCar = this.playerCarObj.mesh;
@@ -1674,15 +1773,42 @@ class BusinessCity3D {
         if (c.dir < 0 && pos.z < -64) pos.z = 64;
       }
 
-      // Wheel spin / sprite road bounce & acceleration tilt for real illustrated vehicles!
-      c.wheels.forEach((w) => { w.rotation.z -= dt * c.curSpeed * 2.1; });
-      if (c.chassis) c.chassis.position.y = Math.abs(Math.sin(t * (7 + c.curSpeed * 1.4))) * Math.min(0.06, c.curSpeed * 0.008);
+      // 60 FPS REAL rotating alloy wheels + road suspension bounce + acceleration tilt + exhaust dust puffs!
+      const spinDir = c.facingRight ? -1 : 1;
+      (c.wheelSpinners || []).forEach(({ sprite: ws }) => {
+        ws.material.rotation += spinDir * dt * c.curSpeed * 3.8;
+      });
+      if (c.chassis) c.chassis.position.y = Math.abs(Math.sin(t * (7 + c.curSpeed * 1.4))) * Math.min(0.07, c.curSpeed * 0.010);
       if (c.sprite?.material) {
-        const tilt = braking ? (c.facingRight ? -0.05 : 0.05) : (c.curSpeed > 2 ? (c.facingRight ? 0.025 : -0.025) : 0);
+        const tilt = braking ? (c.facingRight ? -0.045 : 0.045) : (c.curSpeed > 2 ? (c.facingRight ? 0.02 : -0.02) : 0);
         c.sprite.material.rotation += (tilt - c.sprite.material.rotation) * Math.min(1, dt * 8);
       }
       if (c.brakeDot) c.brakeDot.visible = braking && c.curSpeed > 0.1;
+      c.puffTimer -= dt;
+      if (c.curSpeed > 3.0 && c.puffTimer <= 0) {
+        c.puffTimer = 0.28 + Math.random() * 0.22;
+        this._spawnDustPuff(pos.x, pos.z, c.facingRight, c.halfLen * 0.85);
+      }
     });
+
+    // Update exhaust/dust puff particles
+    if (this.dustPuffs) {
+      for (let i = this.dustPuffs.length - 1; i >= 0; i--) {
+        const pf = this.dustPuffs[i];
+        pf.age += dt;
+        pf.mesh.position.x += pf.vx * dt;
+        pf.mesh.position.y += pf.vy * dt;
+        const sc = 1 + pf.age * 2.8;
+        pf.mesh.scale.setScalar(sc);
+        pf.mesh.material.opacity = Math.max(0, 0.45 - pf.age * 0.8);
+        if (pf.age > 0.58) {
+          this.scene.remove(pf.mesh);
+          pf.mesh.geometry.dispose();
+          pf.mesh.material.dispose();
+          this.dustPuffs.splice(i, 1);
+        }
+      }
+    }
 
     // Pulse FOR SALE plot beacons (extra bright in Drone Mode!)
     Object.values(this.plotMeshes || {}).forEach((pm) => {
@@ -1734,8 +1860,18 @@ class BusinessCity3D {
           actor.position.z = Math.max(-32, Math.min(42, actor.position.z + (dz / inputMag) * this.carSpeed * dt));
           if (Math.abs(dx) > 0.12) this._setVehicleFacing(this.playerCarObj, dx > 0);
         }
+        // 60 FPS REAL rotating alloy wheels + exhaust puff trail on YOUR driven vehicle!
+        const pSpinDir = this.playerCarObj.facingRight ? -1 : 1;
+        (this.playerCarObj.wheelSpinners || []).forEach(({ sprite: ws }) => {
+          ws.material.rotation += pSpinDir * dt * this.carSpeed * 3.8;
+        });
+        this.playerCarObj.puffTimer = (this.playerCarObj.puffTimer || 0) - dt;
+        if (this.carSpeed > 3.5 && this.playerCarObj.puffTimer <= 0) {
+          this.playerCarObj.puffTimer = 0.14;
+          this._spawnDustPuff(actor.position.x, actor.position.z, this.playerCarObj.facingRight, this.playerCarObj.halfLen * 0.9);
+        }
         if (this.playerCarObj.brakeDot) this.playerCarObj.brakeDot.visible = braking && this.carSpeed > 0.1;
-        if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.abs(Math.sin(t * 14)) * Math.min(0.08, this.carSpeed * 0.005);
+        if (this.playerCarObj.chassis) this.playerCarObj.chassis.position.y = Math.abs(Math.sin(t * 14)) * Math.min(0.09, this.carSpeed * 0.006);
         if (this.playerCarObj.sprite?.material) {
           const fr = this.playerCarObj.facingRight;
           const tilt = braking ? (fr ? -0.055 : 0.055) : (this.carSpeed > 1 ? (fr ? 0.03 : -0.03) : 0);

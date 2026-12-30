@@ -411,3 +411,37 @@ export function createRoyalGrilleTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createWheelDiscTexture(rimHex = "#e8be66", spokes = 6) {
+  const [c, g] = makeCanvas(128, 128);
+  const cx = 64, cy = 64;
+  g.clearRect(0, 0, 128, 128);
+  // Subtle dark hollow behind spokes so spinning reads unmistakably at 60 FPS!
+  g.fillStyle = "rgba(15, 20, 28, 0.86)";
+  g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fill();
+  // Outer bright rim ring
+  g.strokeStyle = rimHex; g.lineWidth = 8;
+  g.beginPath(); g.arc(cx, cy, 44, 0, Math.PI * 2); g.stroke();
+  // Bold rotating alloy spokes + bright highlight edge for crystal-clear motion
+  for (let i = 0; i < spokes; i++) {
+    const a = (i / spokes) * Math.PI * 2;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(a);
+    g.fillStyle = rimHex;
+    g.fillRect(-5, -42, 10, 38);
+    g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.65)" : "rgba(0,0,0,0.22)";
+    g.fillRect(-2, -40, 4, 34);
+    g.restore();
+  }
+  // Center hubcap + gold lug ring
+  g.fillStyle = "#18294c";
+  g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = rimHex; g.lineWidth = 4;
+  g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#ffffff";
+  g.beginPath(); g.arc(cx - 3, cy - 3, 3, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

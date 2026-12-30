@@ -26,12 +26,12 @@
     { targetSales: 3200, prizeCash: 2500, giftId: "rew_bicycle", giftLabel: "🚲 Delivery Bike + ₹2,500" },
   ];
   const FLEET_VEHICLES = [
-    { id: "luxury_suv", name: "Royal Blue SUV", tag: "SUV • Gold Trim", img: "./assets/vehicles/veh_luxury_suv.png", horn: "Confident Twin Horn" },
-    { id: "gold_sports", name: "Champagne Gold GT", tag: "Sports Coupe", img: "./assets/vehicles/veh_gold_sports.png", horn: "Sport Beep-Beep" },
-    { id: "royal_sedan", name: "Imperial Navy Sedan", tag: "Luxury Saloon", img: "./assets/vehicles/veh_royal_sedan.png", horn: "Royal Dual-Chord" },
-    { id: "premium_express", name: "Premium Express Van", tag: "Retro Supply Van", img: "./assets/vehicles/veh_premium_express.png", horn: "Vintage Van Horn" },
-    { id: "solar_ev_van", name: "Solar EV Cargo Van", tag: "Electric • Solar Roof", img: "./assets/vehicles/veh_solar_ev_van.png", horn: "Futuristic EV Chime" },
-    { id: "royal_auto", name: "Royal Gold Auto", tag: "Black & Gold 3-Wheeler", img: "./assets/vehicles/veh_royal_auto.png", horn: "Classic Pom-Pom" },
+    { id: "luxury_suv", name: "Royal Blue SUV", tag: "SUV • Gold Trim", img: "./assets/vehicles/veh_luxury_suv.png?v=5.1", horn: "Confident Twin Horn" },
+    { id: "gold_sports", name: "Champagne Gold GT", tag: "Sports Coupe", img: "./assets/vehicles/veh_gold_sports.png?v=5.1", horn: "Sport Beep-Beep" },
+    { id: "royal_sedan", name: "Imperial Navy Sedan", tag: "Luxury Saloon", img: "./assets/vehicles/veh_royal_sedan.png?v=5.1", horn: "Royal Dual-Chord" },
+    { id: "premium_express", name: "Premium Express Van", tag: "Retro Supply Van", img: "./assets/vehicles/veh_premium_express.png?v=5.1", horn: "Vintage Van Horn" },
+    { id: "solar_ev_van", name: "Solar EV Cargo Van", tag: "Electric • Solar Roof", img: "./assets/vehicles/veh_solar_ev_van.png?v=5.1", horn: "Futuristic EV Chime" },
+    { id: "royal_auto", name: "Royal Gold Auto", tag: "Black & Gold 3-Wheeler", img: "./assets/vehicles/veh_royal_auto.png?v=5.1", horn: "Classic Pom-Pom" },
   ];
 
   function defaultMeta() {
